@@ -155,6 +155,27 @@ export function TodoReminder({
   const [repeat, setRepeat] = useState<TodoRepeat>('none');
   const [priority, setPriority] = useState<TodoPriority>('medium');
   const [note, setNote] = useState('');
+  const [kbInset, setKbInset] = useState<{ bottom: number; maxH?: number }>({ bottom: 0 });
+
+  useEffect(() => {
+    if (!sheetOpen) { setKbInset({ bottom: 0 }); return; }
+    const vv = window.visualViewport;
+    const update = () => {
+      if (!vv) return;
+      const bottom = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+      setKbInset({ bottom, maxH: Math.round(vv.height - 12) });
+    };
+    update();
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sheetOpen]);
 
   useEffect(() => {
     saveTodos(items);
@@ -440,87 +461,101 @@ export function TodoReminder({
       {/* Add / Edit Task Sheet */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50">
-          <button className="absolute inset-0 bg-slate-950/50" aria-label="Close" onClick={() => setSheetOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] space-y-2.5 shadow-2xl">
-            <div className="flex items-center justify-between">
+          <button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
+          <div
+            style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
+            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-white/10 shrink-0">
               <b className="text-sm">{editing ? 'Edit Task' : 'New Task & Reminder'}</b>
               <button className="icon-btn !min-h-[32px] !min-w-[32px]" onClick={() => setSheetOpen(false)}>
                 <X size={16} />
               </button>
             </div>
-            <input
-              autoFocus
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  saveTask();
-                }
-              }}
-              placeholder="Task title (e.g. Pay Wi-Fi bill)"
-              className="input-base text-base font-medium py-1.5"
-            />
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="overflow-y-auto px-3 py-2 space-y-2 flex-1">
               <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="input-base text-base sm:text-sm py-1.5 px-2"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveTask();
+                  }
+                }}
+                placeholder="Task title (e.g. Pay Wi-Fi bill)"
+                className="input-base text-base font-medium py-1.5"
               />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="input-base text-base sm:text-sm py-1.5 px-2"
+                />
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  className="input-base text-base sm:text-sm py-1.5 px-2"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1">
+                  {(['none', 'daily', 'monthly'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRepeat(r)}
+                      className={`chip !min-h-[30px] px-2.5 capitalize ${
+                        repeat === r
+                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                          : ''
+                      }`}
+                    >
+                      {r === 'none' ? 'Once' : r}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  {(['low', 'medium', 'high'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPriority(p)}
+                      className={`chip !min-h-[30px] px-2 capitalize ${
+                        priority === p
+                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                          : ''
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="input-base text-base sm:text-sm py-1.5 px-2"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveTask();
+                  }
+                }}
+                placeholder="Note (optional)"
+                className="input-base text-base sm:text-sm py-1.5"
               />
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1">
-                {(['none', 'daily', 'monthly'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRepeat(r)}
-                    className={`chip !min-h-[30px] px-2.5 capitalize ${
-                      repeat === r
-                        ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold'
-                        : ''
-                    }`}
-                  >
-                    {r === 'none' ? 'Once' : r}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
-                {(['low', 'medium', 'high'] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPriority(p)}
-                    className={`chip !min-h-[30px] px-2 capitalize ${
-                      priority === p
-                        ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold'
-                        : ''
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
+            <div className="px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
+              <button
+                type="button"
+                onClick={saveTask}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
+              >
+                <Plus size={16} /> Save Reminder
+              </button>
             </div>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Note (optional)"
-              className="input-base text-base sm:text-sm py-1.5"
-            />
-            <button
-              onClick={saveTask}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
-            >
-              <Plus size={16} /> Save Reminder
-            </button>
           </div>
         </div>
       )}

@@ -115,6 +115,27 @@ export function SalaryTracker({
   const [note, setNote] = useState('');
   const [newCatInput, setNewCatInput] = useState('');
   const [addingCat, setAddingCat] = useState(false);
+  const [kbInset, setKbInset] = useState<{ bottom: number; maxH?: number }>({ bottom: 0 });
+
+  useEffect(() => {
+    if (!sheetOpen) { setKbInset({ bottom: 0 }); return; }
+    const vv = window.visualViewport;
+    const update = () => {
+      if (!vv) return;
+      const bottom = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+      setKbInset({ bottom, maxH: Math.round(vv.height - 12) });
+    };
+    update();
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sheetOpen]);
 
   useEffect(() => {
     try {
@@ -925,9 +946,12 @@ export function SalaryTracker({
       {/* Add / Edit Sheet */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50">
-          <button className="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
-          <div className="animate-sheet-up absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] space-y-2.5 shadow-2xl">
-            <div className="flex items-center justify-between">
+          <button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
+          <div
+            style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
+            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-white/10 shrink-0">
               <b className="text-sm">
                 {editingEntry ? 'Edit' : 'Add'} {kind === 'expense' ? 'Expense' : kind === 'saving' ? 'Saving' : kind === 'transfer' ? 'Transfer' : 'Income'}
               </b>
@@ -936,145 +960,156 @@ export function SalaryTracker({
               </button>
             </div>
 
-            {kind !== 'transfer' ? (
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap gap-1.5">
-                  {catOptions.map((c) => (
-                    <span
-                      key={c}
-                      className={`inline-flex items-center rounded-xl border text-xs transition ${
-                        category === c
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-semibold'
-                          : 'border-indigo-100 dark:border-indigo-500/25 bg-slate-50 dark:bg-[#0b1120] text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <button type="button" onClick={() => setCategory(c)} className="px-2.5 py-1">
-                        {c}
-                      </button>
-                      {catOptions.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={`Delete ${c}`}
-                          onClick={() => deleteCategory(c)}
-                          className="pr-1.5 text-slate-400 hover:text-rose-500"
-                        >
-                          <X size={11} />
+            <div className="overflow-y-auto px-3 py-2 space-y-2 flex-1">
+              {kind !== 'transfer' ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {catOptions.map((c) => (
+                      <span
+                        key={c}
+                        className={`shrink-0 inline-flex items-center rounded-xl border text-xs transition ${
+                          category === c
+                            ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                            : 'border-indigo-100 dark:border-white/15 bg-slate-50 dark:bg-[#070709] text-slate-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        <button type="button" onClick={() => setCategory(c)} className="px-2.5 py-1">
+                          {c}
                         </button>
-                      )}
-                    </span>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setAddingCat((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-500/40 px-2.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400"
-                  >
-                    <Plus size={12} /> New category
-                  </button>
-                </div>
-                {addingCat && (
-                  <div className="flex gap-1.5">
-                    <input
-                      autoFocus
-                      value={newCatInput}
-                      onChange={(e) => setNewCatInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addCustomCategory();
-                        }
-                      }}
-                      placeholder="New category name…"
-                      className="input-base flex-1 py-1 text-base sm:text-xs"
-                    />
+                        {catOptions.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${c}`}
+                            onClick={() => deleteCategory(c)}
+                            className="pr-1.5 text-slate-400 hover:text-rose-500"
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </span>
+                    ))}
                     <button
                       type="button"
-                      onClick={addCustomCategory}
-                      className="px-3 py-1 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                      onClick={() => setAddingCat((v) => !v)}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-dashed border-cyan-400 dark:border-cyan-500/40 px-2.5 py-1 text-xs font-medium text-cyan-600 dark:text-cyan-400"
                     >
-                      Add
+                      <Plus size={12} /> New
                     </button>
                   </div>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-1.5 text-xs">
-                <div>
-                  <span className="block text-[11px] text-slate-400 mb-1">From</span>
-                  <select value={account} onChange={(e) => setAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                    {store.accounts.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
+                  {addingCat && (
+                    <div className="flex gap-1.5">
+                      <input
+                        autoFocus
+                        value={newCatInput}
+                        onChange={(e) => setNewCatInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addCustomCategory();
+                          }
+                        }}
+                        placeholder="New category name…"
+                        className="input-base flex-1 py-1 text-base sm:text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={addCustomCategory}
+                        className="px-3 py-1 rounded-xl bg-cyan-600 text-white text-xs font-semibold"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <span className="block text-[11px] text-slate-400 mb-1">To</span>
-                  <select value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                    {store.accounts.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div>
+                    <span className="block text-[11px] text-slate-400 mb-1">From</span>
+                    <select value={account} onChange={(e) => setAccount(e.target.value)} className="input-base py-1.5 text-xs">
+                      {store.accounts.map((a) => (
+                        <option key={a} value={a}>{a}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-400 mb-1">To</span>
+                    <select value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="input-base py-1.5 text-xs">
+                      {store.accounts.map((a) => (
+                        <option key={a} value={a}>{a}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {kind !== 'transfer' && (
-              <div className="flex items-center gap-1.5 overflow-x-auto">
-                <span className="text-[11px] text-slate-400 shrink-0">Account:</span>
-                {store.accounts.map((acc) => (
-                  <button
-                    key={acc}
-                    type="button"
-                    onClick={() => setAccount(acc)}
-                    className={`chip !min-h-[30px] px-2.5 ${
-                      account === acc
-                        ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-semibold'
-                        : ''
-                    }`}
-                  >
-                    {acc}
-                  </button>
-                ))}
-              </div>
-            )}
+              {kind !== 'transfer' && (
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  <span className="text-[11px] text-slate-400 shrink-0">Account:</span>
+                  {store.accounts.map((acc) => (
+                    <button
+                      key={acc}
+                      type="button"
+                      onClick={() => setAccount(acc)}
+                      className={`chip !min-h-[30px] px-2.5 ${
+                        account === acc
+                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                          : ''
+                      }`}
+                    >
+                      {acc}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            <div className="grid grid-cols-[1fr_132px] gap-1.5">
+              <div className="grid grid-cols-[1fr_132px] gap-1.5">
+                <input
+                  autoFocus={!addingCat}
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      saveEntry();
+                    }
+                  }}
+                  placeholder="₹ Amount"
+                  className="input-base text-base font-semibold py-1.5"
+                />
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="input-base text-base sm:text-sm py-1.5 px-2"
+                />
+              </div>
+
               <input
-                autoFocus={!addingCat}
-                inputMode="decimal"
-                type="number"
-                min="0"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="₹ Amount"
-                className="input-base text-base font-semibold py-1.5"
-              />
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="input-base text-base sm:text-sm py-1.5 px-2"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveEntry();
+                  }
+                }}
+                placeholder="Note / details (optional)"
+                className="input-base text-base sm:text-sm py-1.5"
               />
             </div>
 
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  saveEntry();
-                }
-              }}
-              placeholder="Note / details (optional)"
-              className="input-base text-base sm:text-sm py-1.5"
-            />
-
-            <button
-              onClick={saveEntry}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1 shadow-md shadow-cyan-500/20"
-            >
-              <Plus size={16} /> Save
-            </button>
+            <div className="px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
+              <button
+                type="button"
+                onClick={saveEntry}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1 shadow-md shadow-cyan-500/20"
+              >
+                <Plus size={16} /> Save
+              </button>
+            </div>
           </div>
         </div>
       )}
