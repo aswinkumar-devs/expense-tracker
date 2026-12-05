@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BarChart3, CheckSquare, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, History, Home, Menu, Moon, Plus, RotateCcw, Search, Settings, Sun, Upload, Wallet, X, Trash2, Pencil, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Check, CheckSquare, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, History, Home, Menu, Moon, Plus, RotateCcw, Search, Settings, Sun, Upload, Wallet, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
 import { monthlyTotal, todaysExpense, averageDaily, remainingBudget } from './lib/calculator';
@@ -12,6 +12,7 @@ import { TodoReminder, useTodoReminderWatcher } from './components/TodoReminder'
 const LS_LAST_BACKUP='busExpenseTracker.lastBackup';
 
 type Tab='home'|'history'|'stats'|'salary'|'todos'|'settings';
+const TAB_ORDER:Tab[]=['home','salary','stats','history','todos','settings'];
 
 const FLOATING_SHAPES=[
   {left:'6%',size:44,dur:'19s',delay:'0s',kind:'outline',color:'border-sky-400/45 dark:border-indigo-400/35'},
@@ -35,6 +36,10 @@ function Tracker(){
   const dueTodoCount=useTodoReminderWatcher(notify);
   const [store,setStore]=useState<Store>(()=>ensureCurrentMonth(loadStore()));
   const [tab,setTab]=useState<Tab>('home');
+  const [tabDir,setTabDir]=useState<'right'|'left'>('right');
+  const [themeWave,setThemeWave]=useState<{key:number;x:number;y:number;toDark:boolean}|null>(null);
+  const [insertBurst,setInsertBurst]=useState<{key:number;label:string;sub?:string}|null>(null);
+  const [flashKey,setFlashKey]=useState(0);
   const [sheet,setSheet]=useState(false);
   const [editing,setEditing]=useState<ExpenseRow|null>(null);
   const [draftAmount,setDraftAmount]=useState('');
@@ -62,11 +67,46 @@ function Tracker(){
     return()=>{clearTimeout(t1);clearTimeout(t2)};
   },[splashRun]);
 
+  function switchTab(next:Tab){
+    if(next===tab)return;
+    const curIdx=TAB_ORDER.indexOf(tab);
+    const nextIdx=TAB_ORDER.indexOf(next);
+    setTabDir(nextIdx>=curIdx?'right':'left');
+    setTab(next);
+  }
+  function triggerBurst(label:string,sub?:string){
+    const key=Date.now()+Math.random();
+    setInsertBurst({key,label,sub});
+    setFlashKey(k=>k+1);
+  }
+  function toggleTheme(e:React.MouseEvent<HTMLButtonElement>){
+    const rect=e.currentTarget.getBoundingClientRect();
+    const x=rect.left+rect.width/2;
+    const y=rect.top+rect.height/2;
+    const nextDark=!dark;
+    const doc=document as Document&{startViewTransition?:(cb:()=>void)=>{ready:Promise<void>}};
+    if(doc.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const endRadius=Math.hypot(Math.max(x,window.innerWidth-x),Math.max(y,window.innerHeight-y));
+      const transition=doc.startViewTransition(()=>{
+        document.documentElement.classList.toggle('dark',nextDark);
+        setDark(nextDark);
+      });
+      transition.ready.then(()=>{
+        document.documentElement.animate(
+          {clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${endRadius}px at ${x}px ${y}px)`]},
+          {duration:520,easing:'cubic-bezier(0.22, 1, 0.36, 1)',pseudoElement:'::view-transition-new(root)'}
+        );
+      }).catch(()=>{});
+    }else{
+      setThemeWave({key:Date.now(),x,y,toDark:nextDark});
+      setDark(nextDark);
+    }
+  }
   function handleHomeTap(){
     const now=Date.now();
     if(now-lastHomeTap.current<360){
       lastHomeTap.current=0;
-      setTab('home');
+      switchTab('home');
       setStore(s=>setActiveMonth(ensureCurrentMonth(s),currentMonthKey()));
       setFlyAngle(Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
       window.scrollTo({top:0,behavior:'smooth'});
@@ -74,7 +114,7 @@ function Tracker(){
       return;
     }
     lastHomeTap.current=now;
-    setTab('home');
+    switchTab('home');
   }
   const [budgetInput,setBudgetInput]=useState('');
   const [kbInset,setKbInset]=useState<{bottom:number;maxH?:number}>({bottom:0});
@@ -98,6 +138,8 @@ function Tracker(){
   useEffect(()=>{const id=setInterval(()=>setStore(s=>ensureCurrentMonth(s)),60000);return()=>clearInterval(id)},[]);
   useEffect(()=>{if(!navigator.storage?.persist)return; navigator.storage.persist().catch(()=>{})},[]);
   useEffect(()=>{if(!undo)return;const t=setTimeout(()=>setUndo(null),5000);return()=>clearTimeout(t)},[undo]);
+  useEffect(()=>{if(!insertBurst)return;const t=setTimeout(()=>setInsertBurst(null),1200);return()=>clearTimeout(t)},[insertBurst]);
+  useEffect(()=>{if(!themeWave)return;const t=setTimeout(()=>setThemeWave(null),650);return()=>clearTimeout(t)},[themeWave]);
   useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(menuOpen)setMenuOpen(false);else if(clearConfirm)setClearConfirm(false);else if(sheet)closeSheet()}};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[sheet,clearConfirm,menuOpen]);
 
   const month=getActiveMonth(store); const rows=month.rows;
@@ -147,6 +189,7 @@ function Tracker(){
     if(amount>1000000){notify('Amount is above the safe maximum','error');return}
     const row:ExpenseRow={id:editing?.id||uid(),date:draftDate,columnId:draftColumn,amount,note:draftNote.trim()||undefined,time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false})};
     setStore(s=>upsertRow(s,row)); closeSheet(); notify(editing?'Entry updated':'Entry saved');
+    triggerBurst(editing?`Updated ${formatINR(amount)}`:`+${formatINR(amount)}`,visibleColumns.find(c=>c.id===draftColumn)?.shortLabel||'Saved');
   }
   function saveBatch(){
     if(!draftDate){notify('Select a date','error');return}
@@ -165,15 +208,16 @@ function Tracker(){
     setStore(s=>{let next=s;for(const old of prevRows)next=deleteRow(next,old.id,mKey);for(const r of created)next=upsertRow(next,r);return next});
     closeSheet();
     notify(prevRows.length?`Updated ${created.length} ${created.length===1?'entry':'entries'}`:created.length===1?'Entry saved':`Saved ${created.length} entries`);
+    triggerBurst(`+${formatINR(batchTotal)}`,`${created.length} ${created.length===1?'entry':'entries'} saved`);
     setUndo({label:prevRows.length?'Day entries updated':created.length===1?'Entry saved':`Saved ${created.length} entries`,action:()=>setStore(s=>{let next=s;for(const r of created)next=deleteRow(next,r.id,mKey);for(const old of prevRows)next=upsertRow(next,old);return next})});
   }
   function addQuick(columnId:string){
     const col=visibleColumns.find(c=>c.id===columnId); const amount=col?.defaultFare||0;
-    if(amount>0){const row={id:uid(),date:today,columnId,amount,note:undefined};setStore(s=>upsertRow(s,row));notify(`Added ${formatINR(amount)}`,'success');setUndo({label:`Added ${formatINR(amount)}`,action:()=>setStore(s=>deleteRow(s,row.id,row.date.slice(0,7)))})}else openSheet(undefined,columnId)
+    if(amount>0){const row={id:uid(),date:today,columnId,amount,note:undefined};setStore(s=>upsertRow(s,row));notify(`Added ${formatINR(amount)}`,'success');triggerBurst(`+${formatINR(amount)}`,col?.shortLabel||col?.label);setUndo({label:`Added ${formatINR(amount)}`,action:()=>setStore(s=>deleteRow(s,row.id,row.date.slice(0,7)))})}else openSheet(undefined,columnId)
   }
   function repeatYesterday(){
     const d=new Date();d.setDate(d.getDate()-1);const yISO=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const key=yISO.slice(0,7);const source=store.months[key]?.rows.filter(r=>r.date===yISO)||[];
-    if(!source.length){notify('No entries found yesterday','info');return} const copies=source.map(r=>({...r,id:uid(),date:today,time:r.time}));setStore(s=>{let next=s;for(const r of copies)next=upsertRow(next,r);return next});notify(`Repeated ${copies.length} entries`,`success`);setUndo({label:`Repeated ${copies.length} entries`,action:()=>setStore(s=>{let next=s;for(const r of copies)next=deleteRow(next,r.id,today.slice(0,7));return next})})
+    if(!source.length){notify('No entries found yesterday','info');return} const copies=source.map(r=>({...r,id:uid(),date:today,time:r.time}));setStore(s=>{let next=s;for(const r of copies)next=upsertRow(next,r);return next});notify(`Repeated ${copies.length} entries`,`success`);triggerBurst(`+${formatINR(copies.reduce((s,r)=>s+r.amount,0))}`,`Repeated ${copies.length} entries`);setUndo({label:`Repeated ${copies.length} entries`,action:()=>setStore(s=>{let next=s;for(const r of copies)next=deleteRow(next,r.id,today.slice(0,7));return next})})
   }
   function removeRow(row:ExpenseRow){const monthKey=row.date.slice(0,7);setStore(s=>deleteRow(s,row.id,monthKey));notify('Entry deleted','info');setUndo({label:'Entry restored',action:()=>setStore(s=>upsertRow(s,row))})}
   function clearMonthNow(){setClearConfirm(false);const snapshot=rows;setStore(s=>clearMonth(s,month.monthKey));notify('Month entries cleared','info');setUndo({label:'Entries restored',action:()=>setStore(s=>{let next=s;for(const r of snapshot)next=upsertRow(next,r);return next})})}
@@ -281,37 +325,37 @@ function Tracker(){
     </div>}
     <FloatingShapes/>
     <header className="sticky top-0 z-30 h-12 bg-white/75 dark:bg-black/85 backdrop-blur-xl border-b border-indigo-100/80 dark:border-white/10 shadow-[0_1px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.7)] flex items-center px-3 gap-2">
-      <button className="icon-btn" aria-label="Previous month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,-1)))}><ChevronLeft size={18}/></button>
-      <button className="mx-auto text-center leading-tight" onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))}>
+      <button className="icon-btn active:scale-90" aria-label="Previous month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,-1)))}><ChevronLeft size={18}/></button>
+      <button key={month.monthKey} className="animate-pop-in mx-auto text-center leading-tight active:scale-95 transition-transform" onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))}>
         <span className="block text-sm font-semibold">{formatMonthLabel(month.monthKey)}</span>
         <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span>
       </button>
-      <button className="icon-btn" aria-label="Next month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,1)))}><ChevronRight size={18}/></button>
-      <button className="icon-btn" aria-label="Toggle dark mode" onClick={()=>setDark(d=>!d)}>{dark?<Sun size={18} className="text-amber-400"/>:<Moon size={18} className="text-indigo-600"/>}</button>
+      <button className="icon-btn active:scale-90" aria-label="Next month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,1)))}><ChevronRight size={18}/></button>
+      <button className="icon-btn" aria-label="Toggle dark mode" onClick={toggleTheme}><span className={`inline-flex transition-transform duration-300 ${dark?'rotate-0 scale-105':'-rotate-12'}`}>{dark?<Sun size={18} className="text-amber-400"/>:<Moon size={18} className="text-indigo-600"/>}</span></button>
       <button className="icon-btn relative" aria-label="Open menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(o=>!o)}>
-        {menuOpen?<X size={18}/>:<Menu size={18}/>}
-        {!menuOpen&&dueTodoCount>0&&<span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"/>}
+        <span className={`inline-flex transition-transform duration-200 ${menuOpen?'rotate-90':'rotate-0'}`}>{menuOpen?<X size={18}/>:<Menu size={18}/>}</span>
+        {!menuOpen&&dueTodoCount>0&&<span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse"/>}
       </button>
     </header>
     {menuOpen&&<div className="fixed inset-0 z-40" onClick={()=>setMenuOpen(false)}>
       <div onClick={e=>e.stopPropagation()} className="animate-menu-in absolute right-3 top-14 w-56 rounded-2xl border border-indigo-100 dark:border-white/15 bg-white/95 dark:bg-[#0a0a0c]/95 backdrop-blur-xl shadow-xl p-1.5 space-y-1">
-        <button onClick={()=>{setTab('salary');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='salary'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+        <button onClick={()=>{switchTab('salary');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='salary'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
           <Wallet size={16} className="text-indigo-500"/><span>Salary &amp; Wallet</span>
         </button>
-        <button onClick={()=>{setTab('todos');setMenuOpen(false)}} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='todos'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+        <button onClick={()=>{switchTab('todos');setMenuOpen(false)}} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='todos'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
           <span className="flex items-center gap-2.5"><CheckSquare size={16} className="text-emerald-500"/><span>Tasks &amp; Reminders</span></span>
           {dueTodoCount>0&&<span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">{dueTodoCount}</span>}
         </button>
         <div className="border-t border-slate-100 dark:border-slate-800 my-1"/>
-        <button onClick={()=>{setTab('settings');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='settings'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+        <button onClick={()=>{switchTab('settings');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='settings'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
           <Settings size={16} className="text-slate-500"/><span>Settings</span>
         </button>
       </div>
     </div>}
 
-    {tab==='home'&&<main className="relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3">
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
       {month.monthKey!==currentMonthKey()&&<div className="flex justify-end px-1 text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="font-medium text-indigo-600 dark:text-indigo-400">Back to today</button></div>}
-      <section className={`hero-card overflow-hidden rounded-2xl border ${budgetPct>=100?'border-rose-300/80 bg-gradient-to-br from-rose-50 to-white shadow-sm dark:border-rose-500/35 dark:from-rose-950/45 dark:to-[#0a0a0c]':budgetPct>=80?'border-amber-300/80 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:border-amber-500/35 dark:from-amber-950/35 dark:to-[#0a0a0c]':'border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]'}`}>
+      <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card overflow-hidden rounded-2xl border ${budgetPct>=100?'border-rose-300/80 bg-gradient-to-br from-rose-50 to-white shadow-sm dark:border-rose-500/35 dark:from-rose-950/45 dark:to-[#0a0a0c]':budgetPct>=80?'border-amber-300/80 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:border-amber-500/35 dark:from-amber-950/35 dark:to-[#0a0a0c]':'border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]'}`}>
         <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-slate-800/80">
           <div className="px-2 py-3 text-center"><span className="block text-[11px] text-slate-500 dark:text-slate-400">Spent</span><strong className="mt-0.5 block text-base text-slate-950 dark:text-white">{formatINR(total)}</strong></div>
           <div className="px-2 py-3 text-center"><span className="block text-[11px] text-slate-500 dark:text-slate-400">Today</span><strong className="mt-0.5 block text-base text-slate-950 dark:text-white">{formatINR(todayTotal)}</strong></div>
@@ -339,7 +383,7 @@ function Tracker(){
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {visibleColumns.map(c=>{
             const routeName=c.shortLabel||c.label;
-            return <div key={c.id} className="relative min-w-0 rounded-2xl border border-indigo-100/90 bg-white/95 shadow-[0_2px_10px_rgba(79,70,229,0.05)] hover:shadow-[0_6px_18px_rgba(79,70,229,0.12)] hover:border-indigo-300 dark:border-white/10 dark:bg-[#0a0a0c]/95 dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.6)] dark:hover:border-cyan-400/40 transition">
+            return <div key={c.id} className="relative min-w-0 rounded-2xl border border-indigo-100/90 bg-white/95 shadow-[0_2px_10px_rgba(79,70,229,0.05)] hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(79,70,229,0.12)] hover:border-indigo-300 dark:border-white/10 dark:bg-[#0a0a0c]/95 dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.6)] dark:hover:border-cyan-400/40 transition-all duration-200">
               <button onClick={()=>addQuick(c.id)} onContextMenu={e=>{e.preventDefault();openSheet(undefined,c.id)}} className="w-full min-h-[58px] px-3 pr-8 py-2 text-left active:scale-[0.98] transition-transform" aria-label={`Add ${c.label}`}>
                 <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-100">{routeName}</span>
                 <span className="mt-0.5 block text-xs font-medium text-indigo-600/85 dark:text-cyan-400">{c.defaultFare?formatINR(c.defaultFare):'Set fare'}</span>
@@ -355,19 +399,19 @@ function Tracker(){
         <button onClick={repeatYesterday} className="h-[40px] shrink-0 rounded-xl border border-indigo-200 bg-indigo-50/50 dark:bg-indigo-950/30 px-3 text-xs font-semibold text-indigo-700 dark:border-indigo-800/70 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-950/50 transition">Repeat yesterday</button>
       </div>
 
-      {dayGroups.length===0?<section className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 text-center dark:border-slate-800"><div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400"><Plus size={22}/></div><h3 className="text-sm font-semibold">No expenses yet</h3><p className="mt-1 max-w-[220px] text-xs leading-5 text-slate-500 dark:text-slate-400">Tap a route above or add a custom entry to get started.</p><button onClick={()=>openSheet()} className="mt-3 min-h-[40px] rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 px-4 text-sm font-semibold text-white shadow-md shadow-cyan-500/20">Add first entry</button></section>:<div className="space-y-2">{dayGroups.map(([date,entries])=>{const dayTotal=entries.reduce((s,r)=>s+r.amount,0);return <section key={date} className="overflow-hidden rounded-2xl border border-indigo-100/90 bg-white/95 shadow-[0_4px_14px_-4px_rgba(79,70,229,0.07)] dark:border-white/10 dark:bg-[#0a0a0c]/95 dark:shadow-[0_6px_22px_-4px_rgba(0,0,0,0.7)]"><button onClick={()=>setOpenDay(openDay===date?null:date)} className="flex min-h-[54px] w-full items-center gap-3 px-3 text-left" aria-expanded={openDay===date}><div className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-cyan-500/15 dark:text-cyan-300"><span className="text-[10px] uppercase text-indigo-500 dark:text-cyan-400">{MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}</span><b className="text-sm leading-none">{Number(date.slice(8))}</b></div><div className="min-w-0 flex-1"><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{entries.map(r=>{const col=visibleColumns.find(c=>c.id===r.columnId);return col?.shortLabel||col?.label||'Other'}).join(' · ')}</span><span className="mt-0.5 block text-xs text-slate-400">{entries.length} {entries.length===1?'entry':'entries'}</span></div><b className="text-base">{formatINR(dayTotal)}</b></button>{openDay===date&&<div className="border-t border-slate-100 dark:border-slate-800">{entries.map(r=><div key={r.id} className="flex min-h-[52px] items-center border-b px-3 last:border-0 border-slate-100 dark:border-slate-800"><button className="min-w-0 flex-1 text-left" onClick={()=>openSheet(r)}><span className="block truncate text-sm">{store.schema.columns.find(c=>c.id===r.columnId)?.label}</span>{r.note&&<span className="block truncate text-xs text-slate-400">{r.note}</span>}</button><b className="ml-2 text-sm">{formatINR(r.amount)}</b><button aria-label="Edit entry" onClick={()=>openSheet(r)} className="icon-btn ml-1 text-slate-500 hover:text-indigo-600"><Pencil size={15}/></button><button aria-label="Delete entry" onClick={()=>removeRow(r)} className="icon-btn text-rose-500 dark:text-red-400"><Trash2 size={15}/></button></div>)}<button onClick={()=>openSheet(undefined,undefined,date)} className="flex w-full items-center justify-center gap-1 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 border-t border-slate-100 dark:border-slate-800"><Plus size={14}/>Add entries for {Number(date.slice(8))} {MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}</button></div>}</section>})}</div>}
+      {dayGroups.length===0?<section className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 text-center dark:border-slate-800"><div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400"><Plus size={22}/></div><h3 className="text-sm font-semibold">No expenses yet</h3><p className="mt-1 max-w-[220px] text-xs leading-5 text-slate-500 dark:text-slate-400">Tap a route above or add a custom entry to get started.</p><button onClick={()=>openSheet()} className="mt-3 min-h-[40px] rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 px-4 text-sm font-semibold text-white shadow-md shadow-cyan-500/20">Add first entry</button></section>:<div className="space-y-2">{dayGroups.map(([date,entries])=>{const dayTotal=entries.reduce((s,r)=>s+r.amount,0);return <section key={date} className="animate-item-in overflow-hidden rounded-2xl border border-indigo-100/90 bg-white/95 shadow-[0_4px_14px_-4px_rgba(79,70,229,0.07)] dark:border-white/10 dark:bg-[#0a0a0c]/95 dark:shadow-[0_6px_22px_-4px_rgba(0,0,0,0.7)] transition-all"><button onClick={()=>setOpenDay(openDay===date?null:date)} className="flex min-h-[54px] w-full items-center gap-3 px-3 text-left" aria-expanded={openDay===date}><div className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-cyan-500/15 dark:text-cyan-300"><span className="text-[10px] uppercase text-indigo-500 dark:text-cyan-400">{MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}</span><b className="text-sm leading-none">{Number(date.slice(8))}</b></div><div className="min-w-0 flex-1"><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{entries.map(r=>{const col=visibleColumns.find(c=>c.id===r.columnId);return col?.shortLabel||col?.label||'Other'}).join(' · ')}</span><span className="mt-0.5 block text-xs text-slate-400">{entries.length} {entries.length===1?'entry':'entries'}</span></div><b className="text-base">{formatINR(dayTotal)}</b></button>{openDay===date&&<div className="animate-accordion border-t border-slate-100 dark:border-slate-800">{entries.map(r=><div key={r.id} className="flex min-h-[52px] items-center border-b px-3 last:border-0 border-slate-100 dark:border-slate-800"><button className="min-w-0 flex-1 text-left" onClick={()=>openSheet(r)}><span className="block truncate text-sm">{store.schema.columns.find(c=>c.id===r.columnId)?.label}</span>{r.note&&<span className="block truncate text-xs text-slate-400">{r.note}</span>}</button><b className="ml-2 text-sm">{formatINR(r.amount)}</b><button aria-label="Edit entry" onClick={()=>openSheet(r)} className="icon-btn ml-1 text-slate-500 hover:text-indigo-600"><Pencil size={15}/></button><button aria-label="Delete entry" onClick={()=>removeRow(r)} className="icon-btn text-rose-500 dark:text-red-400"><Trash2 size={15}/></button></div>)}<button onClick={()=>openSheet(undefined,undefined,date)} className="flex w-full items-center justify-center gap-1 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 border-t border-slate-100 dark:border-slate-800"><Plus size={14}/>Add entries for {Number(date.slice(8))} {MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}</button></div>}</section>})}</div>}
       <p className="pb-1 text-center text-[11px] text-slate-400">{rows.length} entries · {formatINR(total)} this month</p>
     </main>}
 
-    {tab==='history'&&<main className="relative max-w-xl mx-auto px-3 py-3 space-y-3"><ExpenseHistory store={store} month={month} onSelectMonth={key=>setStore(s=>setActiveMonth(s,key))} onDeleteMonth={deleteMonth} onEditRow={openSheet} onDeleteRow={removeRow} onExportCSV={()=>exportMonthCSV(month,store.schema)}/></main>}
+    {tab==='history'&&<main key={`history-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3 space-y-3`}><ExpenseHistory store={store} month={month} onSelectMonth={key=>setStore(s=>setActiveMonth(s,key))} onDeleteMonth={deleteMonth} onEditRow={openSheet} onDeleteRow={removeRow} onExportCSV={()=>exportMonthCSV(month,store.schema)}/></main>}
 
-    {tab==='stats'&&<main className="relative max-w-xl mx-auto px-3 py-3"><ExpenseStats store={store} month={month}/></main>}
+    {tab==='stats'&&<main key={`stats-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><ExpenseStats store={store} month={month}/></main>}
 
-    {tab==='salary'&&<main className="relative max-w-xl mx-auto px-3 py-3"><SalaryTracker monthKey={month.monthKey} notify={notify}/></main>}
+    {tab==='salary'&&<main key={`salary-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><SalaryTracker monthKey={month.monthKey} notify={notify} onInsert={triggerBurst}/></main>}
 
-    {tab==='todos'&&<main className="relative max-w-xl mx-auto px-3 py-3"><TodoReminder notify={notify}/></main>}
+    {tab==='todos'&&<main key="todos" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><TodoReminder notify={notify} onInsert={triggerBurst}/></main>}
 
-    {tab==='settings'&&<main className="relative max-w-xl mx-auto px-3 py-3 space-y-3"><h2 className="font-semibold text-sm">Settings</h2>
+    {tab==='settings'&&<main key="settings" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3 space-y-3`}><h2 className="font-semibold text-sm">Settings</h2>
       {shouldBackupNudge()&&<div className="text-xs border border-amber-300 bg-amber-50 dark:bg-amber-950/30 rounded-lg p-2">Backup recommended · your last JSON backup is over 30 days old</div>}
       <label className="block text-xs text-gray-500">Monthly budget<input type="number" min="0" value={month.budget} onChange={e=>setStore(s=>setBudget(s,Math.max(0,Number(e.target.value))))} className="input-base mt-1"/></label>
       <button onClick={()=>setClearConfirm(true)} className="settings-btn text-red-600 dark:text-red-400"><RotateCcw size={16}/>Clear this month's entries</button>
@@ -377,10 +421,10 @@ function Tracker(){
       <ColumnSettings store={store} setStore={setStore} notify={notify}/>
     </main>}
 
-    <nav className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/80 dark:bg-black/85 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex"><TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>setTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>setTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>setTab('history')}/></nav>
-    {tab==='home'&&<button onClick={()=>openSheet()} className="fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition" aria-label="Add entry"><Plus size={24}/></button>}
+    <nav className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/80 dark:bg-black/85 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex"><TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>switchTab('history')}/></nav>
+    {tab==='home'&&<button onClick={()=>openSheet()} className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 active:scale-90 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition-all duration-200" aria-label="Add entry"><Plus size={24} className="transition-transform duration-200 group-hover:rotate-90"/></button>}
 
-    {sheet&&<div className="fixed inset-0 z-50"><button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close entry sheet" onClick={closeSheet}/><div style={{bottom:kbInset.bottom,maxHeight:kbInset.maxH?`${kbInset.maxH}px`:'92dvh'}} className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl">
+    {sheet&&<div className="fixed inset-0 z-50"><button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close entry sheet" onClick={closeSheet}/><div style={{bottom:kbInset.bottom,maxHeight:kbInset.maxH?`${kbInset.maxH}px`:'92dvh'}} className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl">
       {editing?<>
         <div className="p-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] overflow-y-auto">
           <div className="flex items-center justify-between mb-1.5"><b className="text-sm">Edit entry</b><button className="icon-btn !min-h-[32px] !min-w-[32px]" aria-label="Close" onClick={closeSheet}><X size={16}/></button></div>
@@ -420,12 +464,28 @@ function Tracker(){
       })()}
     </div></div>}
 
-    {undo&&<div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg"><span>{undo.label}</span><button onClick={()=>{undo.action();setUndo(null)}} className="font-bold flex items-center gap-1 text-blue-400"><Undo2 size={14}/>Undo</button><button aria-label="Dismiss" onClick={()=>setUndo(null)} className="text-gray-400 hover:text-white"><X size={14}/></button></div>}
-    {clearConfirm&&<div className="fixed inset-0 z-[70] bg-black/40 flex items-end sm:items-center justify-center p-3"><div className="bg-white dark:bg-gray-900 rounded-xl p-4 w-full max-w-sm"><b className="text-sm">Clear this month's entries?</b><p className="text-xs text-gray-500 my-2">Entries can be restored with Undo.</p><div className="flex gap-2"><button onClick={()=>setClearConfirm(false)} className="flex-1 py-2 border rounded-lg">Cancel</button><button onClick={clearMonthNow} className="flex-1 py-2 rounded-lg bg-red-600 text-white">Clear</button></div></div></div>}
+    {themeWave&&<span key={themeWave.key} style={{left:themeWave.x,top:themeWave.y}} className={`animate-theme-wave pointer-events-none fixed z-[95] -ml-16 -mt-16 w-32 h-32 rounded-full ${themeWave.toDark?'bg-black/70':'bg-cyan-200/70'}`}/>}
+    {insertBurst&&<div key={insertBurst.key} className="pointer-events-none fixed inset-x-0 bottom-24 z-[80] flex items-center justify-center">
+      <div className="relative flex items-center justify-center">
+        <span className="animate-burst-ring absolute w-24 h-24 rounded-full border-2 border-cyan-400/75"/>
+        <span className="animate-burst-ring absolute w-16 h-16 rounded-full border-2 border-emerald-400/80" style={{animationDelay:'80ms'}}/>
+        <div className="animate-insert-pop flex items-center gap-2 rounded-2xl border border-cyan-300/60 dark:border-cyan-400/40 bg-white/95 dark:bg-[#0a0a0c]/95 backdrop-blur-xl px-4 py-2.5 shadow-2xl shadow-cyan-500/30">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
+            <Check size={14} strokeWidth={3}/>
+          </span>
+          <div className="leading-tight">
+            <b className="block text-sm text-slate-900 dark:text-white">{insertBurst.label}</b>
+            {insertBurst.sub&&<span className="block text-[10px] font-medium text-cyan-600 dark:text-cyan-400">{insertBurst.sub}</span>}
+          </div>
+        </div>
+      </div>
+    </div>}
+    {undo&&<div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg"><span>{undo.label}</span><button onClick={()=>{undo.action();setUndo(null)}} className="font-bold flex items-center gap-1 text-blue-400"><Undo2 size={14}/>Undo</button><button aria-label="Dismiss" onClick={()=>setUndo(null)} className="text-gray-400 hover:text-white"><X size={14}/></button></div>}
+    {clearConfirm&&<div className="animate-fade-in fixed inset-0 z-[70] bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3"><div className="animate-pop-in bg-white dark:bg-[#0a0a0c] border border-slate-200 dark:border-white/15 rounded-2xl p-4 w-full max-w-sm shadow-2xl"><b className="text-sm">Clear this month's entries?</b><p className="text-xs text-gray-500 my-2">Entries can be restored with Undo.</p><div className="flex gap-2"><button onClick={()=>setClearConfirm(false)} className="flex-1 py-2 border dark:border-white/15 rounded-xl active:scale-95 transition">Cancel</button><button onClick={clearMonthNow} className="flex-1 py-2 rounded-xl bg-red-600 text-white active:scale-95 transition">Clear</button></div></div></div>}
   </div>
 }
 
-function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button onClick={onClick} className={`flex-1 flex flex-col items-center justify-center text-[11px] transition ${active?'text-indigo-600 dark:text-indigo-400 font-semibold':'text-slate-500 dark:text-slate-400'}`}>{icon}<span>{label}</span></button>}
+function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button onClick={onClick} className={`relative flex-1 flex flex-col items-center justify-center text-[11px] active:scale-95 transition-all duration-200 ${active?'text-indigo-600 dark:text-cyan-400 font-semibold':'text-slate-500 dark:text-slate-400'}`}>{active&&<span className="animate-pop-in absolute top-0 w-7 h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400"/>}<span className={`transition-transform duration-200 ${active?'-translate-y-0.5 scale-110':''}`}>{icon}</span><span>{label}</span></button>}
 
 function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDeleteRow,onExportCSV}:{store:Store;month:ReturnType<typeof getActiveMonth>;onSelectMonth:(key:string)=>void;onDeleteMonth:(key:string)=>void;onEditRow:(row:ExpenseRow)=>void;onDeleteRow:(row:ExpenseRow)=>void;onExportCSV:()=>void}){
  const [expandedDate,setExpandedDate]=useState<string|null>(null);
@@ -496,7 +556,7 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
          </td>
          <td className="py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap align-top text-slate-950 dark:text-white">{formatINR(dayTotal)}</td>
         </tr>
-        {isOpen&&<tr key={`${date}-detail`} className="bg-slate-50/70 dark:bg-slate-950/40">
+        {isOpen&&<tr key={`${date}-detail`} className="animate-accordion bg-slate-50/70 dark:bg-slate-950/40">
          <td colSpan={3} className="px-2.5 py-1.5">
           <div className="space-y-1">
            {entries.map(r=>{
@@ -568,7 +628,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
      </defs>
      {[0,0.5,1].map(t=>{const y=PT+usableH*(1-t);return <line key={t} x1={PX} y1={y} x2={W-PX} y2={y} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 3"/>})}
      {areaPath&&<path d={areaPath} fill="url(#spendArea)"/>}
-     {pts.length>1&&<path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>}
+     {pts.length>1&&<path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="animate-line-draw"/>}
      {pts.map(p=>{
       const isPeak=peakEntry?.[0]===p.date;
       const isSel=activeEntry?.[0]===p.date;
@@ -584,8 +644,8 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
     {activeEntry&&<div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800"><span>Selected: <b className="text-gray-800 dark:text-gray-200">{fmtDay(activeEntry[0])}</b></span><b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></div>}
    </>}
   </section>
-  <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">30-day spending</b>{activeEntry&&<span className="text-xs text-gray-500 dark:text-gray-400">{fmtDay(activeEntry[0])}: <b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">{entries.map(([date,value])=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-cyan-500 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-indigo-600 to-cyan-500':ratio>=0.3?'bg-gradient-to-t from-emerald-500 to-teal-400':'bg-gradient-to-t from-sky-500 to-cyan-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px]"><div className="w-full flex-1 flex items-end"><div className={`w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`}}/></div><span className="text-[9px] text-gray-400 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
-  <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">{selectedDay?`${fmtDay(selectedDay)} expenses`:'Route breakdown (Month)'}</b><div className="flex items-center gap-2"><span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{formatINR(selectedTotal)}</span>{selectedDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedDay(null)}} className="text-[11px] font-medium text-slate-500 hover:text-indigo-600">Show all</button>}</div></div>{selectedNotes.length>0&&<p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{selectedNotes.join(' · ')}</p>}<div className="mt-2 space-y-2">{sums.map(({c,value})=>{const pct=value/maxSum*100;return <div key={c.id}><div className="flex justify-between text-xs mb-1"><span>{c.shortLabel||c.label}</span><b>{formatINR(value)}</b></div><div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full"><div className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full" style={{width:`${pct}%`}}/></div></div>})}{!sums.length&&<p className="text-xs text-slate-400">No route data</p>}</div></section>
+  <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">30-day spending</b>{activeEntry&&<span className="text-xs text-gray-500 dark:text-gray-400">{fmtDay(activeEntry[0])}: <b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">{entries.map(([date,value],idx)=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-cyan-500 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-indigo-600 to-cyan-500':ratio>=0.3?'bg-gradient-to-t from-emerald-500 to-teal-400':'bg-gradient-to-t from-sky-500 to-cyan-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition"><div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div><span className="text-[9px] text-gray-400 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
+  <section key={selectedDay||'month'} className="animate-item-in panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">{selectedDay?`${fmtDay(selectedDay)} expenses`:'Route breakdown (Month)'}</b><div className="flex items-center gap-2"><span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{formatINR(selectedTotal)}</span>{selectedDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedDay(null)}} className="text-[11px] font-medium text-slate-500 hover:text-indigo-600">Show all</button>}</div></div>{selectedNotes.length>0&&<p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{selectedNotes.join(' · ')}</p>}<div className="mt-2 space-y-2">{sums.map(({c,value},idx)=>{const pct=value/maxSum*100;return <div key={c.id}><div className="flex justify-between text-xs mb-1"><span>{c.shortLabel||c.label}</span><b>{formatINR(value)}</b></div><div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div className="animate-bar-right h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full" style={{width:`${pct}%`,animationDelay:`${idx*35}ms`}}/></div></div>})}{!sums.length&&<p className="text-xs text-slate-400">No route data</p>}</div></section>
  </div>
 }
 

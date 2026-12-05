@@ -86,9 +86,11 @@ function loadSalaryStore(): SalaryStoreV2 {
 export function SalaryTracker({
   monthKey,
   notify,
+  onInsert,
 }: {
   monthKey: string;
   notify: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onInsert?: (label: string, sub?: string) => void;
 }) {
   const [store, setStore] = useState<SalaryStoreV2>(loadSalaryStore);
   const [editingSalary, setEditingSalary] = useState(false);
@@ -380,6 +382,10 @@ export function SalaryTracker({
     setSheetOpen(false);
     setEditingEntry(null);
     notify(editingEntry ? 'Entry updated' : 'Entry added');
+    onInsert?.(
+      kind === 'expense' ? `-${formatINR(num)}` : kind === 'income' ? `+${formatINR(num)}` : formatINR(num),
+      kind === 'transfer' ? `${account} → ${toAccount}` : cat
+    );
   }
 
   function removeEntry(id: string) {
@@ -666,25 +672,25 @@ export function SalaryTracker({
       <div className="grid grid-cols-4 gap-1.5">
         <button
           onClick={() => openAdd('expense')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-red-400 hover:border-rose-300 dark:hover:border-red-400/40 transition"
+          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-red-400 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-red-400/40 active:scale-95 transition-all"
         >
           <TrendingDown size={14} /> Expense
         </button>
         <button
           onClick={() => openAdd('saving')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition"
+          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:-translate-y-0.5 hover:border-emerald-300 dark:hover:border-emerald-500/40 active:scale-95 transition-all"
         >
           <PiggyBank size={14} /> Saving
         </button>
         <button
           onClick={() => openAdd('income')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition"
+          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/40 active:scale-95 transition-all"
         >
           <TrendingUp size={14} /> Income
         </button>
         <button
           onClick={() => openAdd('transfer')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:border-amber-300 dark:hover:border-amber-500/40 transition"
+          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:-translate-y-0.5 hover:border-amber-300 dark:hover:border-amber-500/40 active:scale-95 transition-all"
         >
           <ArrowLeftRight size={14} /> Transfer
         </button>
@@ -703,8 +709,8 @@ export function SalaryTracker({
             <span className="text-[11px] text-indigo-600 dark:text-indigo-400">{showBreakdown ? 'Hide' : 'View'}</span>
           </button>
           {showBreakdown && (
-            <div className="px-3 pb-3 pt-1 space-y-2 border-t border-indigo-100/70 dark:border-indigo-500/20">
-              {categoryBreakdown.map((item) => {
+            <div className="animate-accordion px-3 pb-3 pt-1 space-y-2 border-t border-indigo-100/70 dark:border-indigo-500/20">
+              {categoryBreakdown.map((item, idx) => {
                 const denom = Math.max(totalIncome, totalExpenses + totalSavings, 1);
                 const pct = Math.min(100, Math.round((item.total / denom) * 100));
                 return (
@@ -718,10 +724,10 @@ export function SalaryTracker({
                         {formatINR(item.total)} <span className="text-[10px] font-normal text-slate-400">({pct}%)</span>
                       </b>
                     </div>
-                    <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full">
+                    <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${item.kind === 'saving' ? 'bg-emerald-500' : 'bg-rose-500 dark:bg-red-500/90'}`}
-                        style={{ width: `${pct}%` }}
+                        className={`animate-bar-right h-full rounded-full ${item.kind === 'saving' ? 'bg-emerald-500' : 'bg-rose-500 dark:bg-red-500/90'}`}
+                        style={{ width: `${pct}%`, animationDelay: `${idx * 35}ms` }}
                       />
                     </div>
                   </div>
@@ -854,13 +860,13 @@ export function SalaryTracker({
               : 'Set your salary above and log where your expenses, savings & transfers go.'}
           </p>
         ) : (
-          <div>
-            {groupedByDate.map(([d, dayItems]) => {
+          <div key={`${filterKind}-${filterAccount}-${filterCategory}-${sortBy}`}>
+            {groupedByDate.map(([d, dayItems], idx) => {
               const dayLabel = `${Number(d.slice(8))} ${MONTH_NAMES[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
               const weekday = new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
               const dayOut = dayItems.filter((x) => x.kind === 'expense' || x.kind === 'saving').reduce((s, x) => s + x.amount, 0);
               return (
-                <div key={d} className="border-b border-indigo-100/70 dark:border-indigo-500/15 last:border-0">
+                <div key={d} style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }} className="animate-item-in border-b border-indigo-100/70 dark:border-indigo-500/15 last:border-0">
                   <div className="flex items-center justify-between px-3 py-1 bg-slate-50/80 dark:bg-[#0b1120]/60 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                     <span>{dayLabel} · {weekday}</span>
                     {dayOut > 0 && <span>Out {formatINR(dayOut)}</span>}
@@ -946,7 +952,7 @@ export function SalaryTracker({
       {/* Add / Edit Sheet */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50">
-          <button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
+          <button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
             className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"

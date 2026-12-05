@@ -138,8 +138,10 @@ export function useTodoReminderWatcher(
 
 export function TodoReminder({
   notify,
+  onInsert,
 }: {
   notify: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onInsert?: (label: string, sub?: string) => void;
 }) {
   const [items, setItems] = useState<TodoItem[]>(loadTodos);
   const [filter, setFilter] = useState<'pending' | 'today' | 'done' | 'all'>('pending');
@@ -237,6 +239,7 @@ export function TodoReminder({
     setSheetOpen(false);
     setEditing(null);
     notify(editing ? 'Task updated' : 'Reminder added');
+    onInsert?.(editing ? 'Task Updated' : 'Reminder Set', clean);
   }
 
   function toggleDone(item: TodoItem) {
@@ -371,14 +374,15 @@ export function TodoReminder({
             <p className="text-xs text-slate-400">No tasks in this view. Tap Add Task to set a reminder.</p>
           </div>
         ) : (
-          <div className="divide-y divide-indigo-100/70 dark:divide-slate-800">
-            {filtered.map((item) => {
+          <div key={filter} className="divide-y divide-indigo-100/70 dark:divide-slate-800">
+            {filtered.map((item, idx) => {
               const isOverdue = !item.done && `${item.date}T${item.time}` <= nowKey;
               const dayLabel = `${Number(item.date.slice(8))} ${MONTH_NAMES[Number(item.date.slice(5, 7)) - 1].slice(0, 3)}`;
               return (
                 <div
                   key={item.id}
-                  className={`flex items-start gap-2.5 px-3 py-2.5 text-xs ${
+                  style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }}
+                  className={`animate-item-in flex items-start gap-2.5 px-3 py-2.5 text-xs transition-opacity ${
                     item.done ? 'opacity-55' : isOverdue ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''
                   }`}
                 >
@@ -461,7 +465,7 @@ export function TodoReminder({
       {/* Add / Edit Task Sheet */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50">
-          <button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
+          <button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
             className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
