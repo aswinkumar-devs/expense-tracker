@@ -1,14 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlarmClock,
+  AlignLeft,
+  ArrowLeft,
+  ArrowRight,
   Bell,
   BellOff,
   BellRing,
+  Calendar,
   Check,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
   Clock,
   Pencil,
   Plus,
   Repeat,
+  RotateCcw,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { MONTH_NAMES, todayISO, uid } from '../lib/utils';
@@ -58,11 +68,26 @@ function nowLocalKey(): string {
   return `${y}-${m}-${day}T${hh}:${mm}`;
 }
 
+function addDaysISO(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function nextOccurrenceDate(dateStr: string, repeat: TodoRepeat): string {
   const d = new Date(`${dateStr}T00:00:00`);
   if (repeat === 'daily') d.setDate(d.getDate() + 1);
   else if (repeat === 'monthly') d.setMonth(d.getMonth() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDateLabel(dateStr: string): string {
+  const today = todayISO();
+  if (dateStr === today) return 'Today';
+  if (dateStr === addDaysISO(today, 1)) return 'Tomorrow';
+  const monthIdx = Number(dateStr.slice(5, 7)) - 1;
+  const monthName = MONTH_NAMES[monthIdx]?.slice(0, 3) || '';
+  return `${Number(dateStr.slice(8))} ${monthName} ${dateStr.slice(0, 4)}`;
 }
 
 async function fireSystemNotification(title: string, body: string) {
@@ -149,18 +174,33 @@ export function TodoReminder({
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
 
+  // Task detail / action sheet (prevents accidental one-tap done)
+  const [viewing, setViewing] = useState<TodoItem | null>(null);
+  const [undo, setUndo] = useState<{ label: string; restore: () => void } | null>(null);
+
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 5500);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  // Add / Edit 3-step flow state
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<TodoItem | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [title, setTitle] = useState('');
+  const [note, setNote] = useState('');
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState('09:00');
   const [repeat, setRepeat] = useState<TodoRepeat>('none');
   const [priority, setPriority] = useState<TodoPriority>('medium');
-  const [note, setNote] = useState('');
   const [kbInset, setKbInset] = useState<{ bottom: number; maxH?: number }>({ bottom: 0 });
 
   useEffect(() => {
-    if (!sheetOpen) { setKbInset({ bottom: 0 }); return; }
+    if (!sheetOpen && !viewing) {
+      setKbInset({ bottom: 0 });
+      return;
+    }
     const vv = window.visualViewport;
     const update = () => {
       if (!vv) return;
@@ -170,14 +210,19 @@ export function TodoReminder({
     update();
     vv?.addEventListener('resize', update);
     vv?.addEventListener('scroll', update);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSheetOpen(false);
+        setViewing(null);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => {
       vv?.removeEventListener('resize', update);
       vv?.removeEventListener('scroll', update);
       window.removeEventListener('keydown', onKey);
     };
-  }, [sheetOpen]);
+  }, [sheetOpen, viewing]);
 
   useEffect(() => {
     saveTodos(items);
@@ -206,39 +251,51 @@ export function TodoReminder({
   }
 
   function openForm(item?: TodoItem) {
+    setViewing(null);
     setEditing(item || null);
     setTitle(item?.title || '');
+    setNote(item?.note || '');
     setDate(item?.date || todayISO());
     setTime(item?.time || '09:00');
     setRepeat(item?.repeat || 'none');
     setPriority(item?.priority || 'medium');
-    setNote(item?.note || '');
+    setStep(1);
     setSheetOpen(true);
+  }
+
+  function goToStep(next: 1 | 2 | 3) {
+    if (next > 1 && !title.trim()) {
+      notify('Enter a task title first', 'error');
+      setStep(1);
+      return;
+    }
+    setStep(next);
   }
 
   function saveTask() {
     const clean = title.trim();
     if (!clean) {
       notify('Enter a task title', 'error');
+      setStep(1);
       return;
     }
     const nextItem: TodoItem = {
       id: editing?.id || uid(),
       title: clean,
+      note: note.trim() || undefined,
       date: date || todayISO(),
       time: time || '09:00',
       repeat,
       priority,
       done: editing?.done || false,
       notifiedAt: undefined, // re-arm reminder if edited
-      note: note.trim() || undefined,
     };
     setItems((prev) =>
       editing ? prev.map((x) => (x.id === editing.id ? nextItem : x)) : [nextItem, ...prev]
     );
     setSheetOpen(false);
     setEditing(null);
-    notify(editing ? 'Task updated' : 'Reminder added');
+    notify(editing ? 'Task updated' : 'Task & reminder saved');
     onInsert?.(editing ? 'Task Updated' : 'Reminder Set', clean);
   }
 
@@ -250,15 +307,50 @@ export function TodoReminder({
           x.id === item.id ? { ...x, date: nextDate, notifiedAt: undefined, done: false } : x
         )
       );
+      setViewing(null);
       notify(`Completed! Next ${item.repeat} reminder set for ${nextDate}`, 'success');
       return;
     }
-    setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x)));
+    const nextDone = !item.done;
+    setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, done: nextDone } : x)));
+    setViewing(null);
+    notify(nextDone ? 'Task marked as done' : 'Task reopened as pending', 'success');
   }
 
-  function removeTask(id: string) {
-    setItems((prev) => prev.filter((x) => x.id !== id));
-    notify('Task deleted', 'info');
+  function snoozeTask(item: TodoItem, mode: '15m' | '1h' | 'tomorrow') {
+    let nextDate = item.date;
+    let nextTime = item.time || '09:00';
+    if (mode === 'tomorrow') {
+      nextDate = addDaysISO(todayISO(), 1);
+    } else {
+      const mins = mode === '15m' ? 15 : 60;
+      const schedMs = new Date(`${item.date}T${nextTime}:00`).getTime();
+      const baseMs = Math.max(Date.now(), Number.isFinite(schedMs) ? schedMs : Date.now());
+      const d = new Date(baseMs + mins * 60 * 1000);
+      nextDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      nextTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+    setItems((prev) =>
+      prev.map((x) =>
+        x.id === item.id ? { ...x, date: nextDate, time: nextTime, notifiedAt: undefined, done: false } : x
+      )
+    );
+    setViewing(null);
+    const label = mode === 'tomorrow' ? `Tomorrow · ${nextTime}` : `${formatDateLabel(nextDate)} · ${nextTime}`;
+    notify(`Snoozed to ${label}`, 'info');
+    onInsert?.('Snoozed', `${item.title} (${label})`);
+  }
+
+  function removeTask(item: TodoItem) {
+    setItems((prev) => prev.filter((x) => x.id !== item.id));
+    setViewing(null);
+    setUndo({
+      label: `Deleted "${item.title}"`,
+      restore: () => {
+        setItems((prev) => (prev.some((x) => x.id === item.id) ? prev : [item, ...prev]));
+        notify('Task restored', 'success');
+      },
+    });
   }
 
   const today = todayISO();
@@ -360,44 +452,45 @@ export function TodoReminder({
         </div>
         <button
           onClick={() => openForm()}
-          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-xs font-semibold shadow-sm"
+          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-xs font-semibold shadow-sm active:scale-95 transition"
         >
           <Plus size={14} /> Add Task
         </button>
       </div>
 
-      {/* Task List */}
+      {/* Task List — tapping a task opens its detail & action sheet (never auto-completes) */}
       <section className="panel !p-0 overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-6 text-center space-y-2">
             <Bell size={24} className="mx-auto text-indigo-400" />
-            <p className="text-xs text-slate-400">No tasks in this view. Tap Add Task to set a reminder.</p>
+            <p className="text-xs text-slate-400">No tasks in this view. Tap Add Task to create one.</p>
           </div>
         ) : (
           <div key={filter} className="divide-y divide-indigo-100/70 dark:divide-slate-800">
             {filtered.map((item, idx) => {
               const isOverdue = !item.done && `${item.date}T${item.time}` <= nowKey;
-              const dayLabel = `${Number(item.date.slice(8))} ${MONTH_NAMES[Number(item.date.slice(5, 7)) - 1].slice(0, 3)}`;
               return (
-                <div
+                <button
                   key={item.id}
+                  type="button"
+                  onClick={() => setViewing(item)}
                   style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }}
-                  className={`animate-item-in flex items-start gap-2.5 px-3 py-2.5 text-xs transition-opacity ${
-                    item.done ? 'opacity-55' : isOverdue ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''
+                  className={`animate-item-in w-full text-left flex items-start gap-2.5 px-3 py-2.5 text-xs hover:bg-indigo-50/45 dark:hover:bg-white/[0.03] active:bg-indigo-50/70 dark:active:bg-white/[0.06] transition ${
+                    item.done ? 'opacity-60' : isOverdue ? 'bg-rose-50/45 dark:bg-rose-950/20' : ''
                   }`}
                 >
-                  <button
-                    aria-label={item.done ? 'Mark pending' : 'Mark done'}
-                    onClick={() => toggleDone(item)}
-                    className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
-                      item.done
-                        ? 'bg-emerald-500 border-emerald-500 text-white'
-                        : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'
-                    }`}
-                  >
-                    {item.done && <Check size={12} />}
-                  </button>
-                  <div className="min-w-0 flex-1">
+                  <span className="mt-0.5 shrink-0" aria-hidden="true">
+                    {item.done ? (
+                      <CheckCircle2 size={17} className="text-emerald-500" />
+                    ) : isOverdue ? (
+                      <Circle size={17} className="text-rose-500 animate-pulse" />
+                    ) : (
+                      <Circle size={17} className="text-indigo-400/80 dark:text-cyan-400/70" />
+                    )}
+                  </span>
+
+                  {/* Ordered: 1. Title -> 2. Description/Note -> 3. Date & Time */}
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`font-semibold text-sm ${
@@ -417,31 +510,27 @@ export function TodoReminder({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span className={`inline-flex items-center gap-1 ${isOverdue ? 'text-rose-600 dark:text-red-400 font-semibold' : ''}`}>
-                        <Clock size={11} /> {dayLabel} · {item.time}
+
+                    {item.note && (
+                      <p className="text-[11px] leading-relaxed text-slate-600 dark:text-zinc-300 line-clamp-2">
+                        {item.note}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span
+                        className={`inline-flex items-center gap-1 ${
+                          isOverdue ? 'text-rose-600 dark:text-red-400 font-semibold' : ''
+                        }`}
+                      >
+                        <Clock size={11} /> {formatDateLabel(item.date)} · {item.time}
                         {isOverdue ? ' (Due)' : ''}
                       </span>
                     </div>
-                    {item.note && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{item.note}</p>}
                   </div>
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      aria-label="Edit task"
-                      onClick={() => openForm(item)}
-                      className="p-1.5 text-slate-500 hover:text-indigo-600 rounded"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      aria-label="Delete task"
-                      onClick={() => removeTask(item.id)}
-                      className="p-1.5 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
+
+                  <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300 dark:text-slate-600" />
+                </button>
               );
             })}
           </div>
@@ -452,8 +541,15 @@ export function TodoReminder({
         <div className="flex justify-end">
           <button
             onClick={() => {
+              const snapshot = items.filter((i) => i.done);
               setItems((prev) => prev.filter((i) => !i.done));
-              notify('Cleared completed tasks', 'info');
+              setUndo({
+                label: `Cleared ${snapshot.length} completed`,
+                restore: () => {
+                  setItems((prev) => [...prev, ...snapshot.filter((s) => !prev.some((p) => p.id === s.id))]);
+                  notify('Completed tasks restored', 'success');
+                },
+              });
             }}
             className="text-xs text-slate-500 hover:text-rose-600"
           >
@@ -462,105 +558,417 @@ export function TodoReminder({
         </div>
       )}
 
-      {/* Add / Edit Task Sheet */}
-      {sheetOpen && (
+      {/* Task Detail & Deliberate Action Sheet */}
+      {viewing && (
         <div className="fixed inset-0 z-50">
-          <button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
+          <button
+            className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+            aria-label="Close"
+            onClick={() => setViewing(null)}
+          />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
             className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
           >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-white/10 shrink-0">
-              <b className="text-sm">{editing ? 'Edit Task' : 'New Task & Reminder'}</b>
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    viewing.done
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : `${viewing.date}T${viewing.time}` <= nowKey
+                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                        : 'bg-indigo-50 text-indigo-700 dark:bg-cyan-500/15 dark:text-cyan-300'
+                  }`}
+                >
+                  {viewing.done
+                    ? 'Completed'
+                    : `${viewing.date}T${viewing.time}` <= nowKey
+                      ? 'Due Now'
+                      : 'Scheduled'}
+                </span>
+                {viewing.priority === 'high' && (
+                  <span className="rounded-full bg-rose-100 dark:bg-red-950/50 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-red-400">
+                    High priority
+                  </span>
+                )}
+                {viewing.repeat !== 'none' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] text-slate-600 dark:text-slate-300 capitalize">
+                    <Repeat size={10} /> {viewing.repeat}
+                  </span>
+                )}
+              </div>
+              <button className="icon-btn !min-h-[32px] !min-w-[32px]" onClick={() => setViewing(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-3.5 py-3 space-y-3 flex-1">
+              {/* 1. Title */}
+              <div>
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">
+                  Task Title
+                </span>
+                <h3
+                  className={`text-base font-bold ${
+                    viewing.done ? 'line-through text-slate-400' : 'text-slate-950 dark:text-white'
+                  }`}
+                >
+                  {viewing.title}
+                </h3>
+              </div>
+
+              {/* 2. Description / Note */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] px-3 py-2.5">
+                <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <AlignLeft size={11} /> Description / Note
+                </span>
+                <p className="text-xs leading-relaxed text-slate-700 dark:text-zinc-200 whitespace-pre-wrap">
+                  {viewing.note || <span className="text-slate-400 italic">No description added.</span>}
+                </p>
+              </div>
+
+              {/* 3. Date & Time */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-slate-200/80 dark:border-white/10 px-3 py-2 flex items-center gap-2">
+                  <Calendar size={15} className="text-indigo-500 dark:text-cyan-400 shrink-0" />
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Date</span>
+                    <b className="text-xs text-slate-800 dark:text-zinc-100">{formatDateLabel(viewing.date)}</b>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200/80 dark:border-white/10 px-3 py-2 flex items-center gap-2">
+                  <Clock size={15} className="text-indigo-500 dark:text-cyan-400 shrink-0" />
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Time</span>
+                    <b className="text-xs text-slate-800 dark:text-zinc-100">{viewing.time}</b>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Snooze (only for pending tasks) */}
+              {!viewing.done && (
+                <div className="rounded-xl border border-amber-200/80 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20 px-3 py-2.5 space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    <AlarmClock size={12} /> Quick Snooze Reminder
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      ['15m', '+15 min'],
+                      ['1h', '+1 hour'],
+                      ['tomorrow', 'Tomorrow'],
+                    ] as const).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => snoozeTask(viewing, mode)}
+                        className="rounded-lg border border-amber-200/90 dark:border-amber-500/30 bg-white/90 dark:bg-black/40 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/30 active:scale-95 transition"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 space-y-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => toggleDone(viewing)}
+                className={`w-full py-2.5 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition ${
+                  viewing.done
+                    ? 'bg-gradient-to-r from-indigo-600 to-cyan-500'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-500'
+                }`}
+              >
+                {viewing.done ? (
+                  <>
+                    <RotateCcw size={15} /> Reopen as Pending
+                  </>
+                ) : viewing.repeat !== 'none' ? (
+                  <>
+                    <Check size={16} /> Complete &amp; Schedule Next
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={16} /> Mark as Done
+                  </>
+                )}
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openForm(viewing)}
+                  className="py-2 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-white/5 active:scale-95 transition"
+                >
+                  <Pencil size={13} /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeTask(viewing)}
+                  className="py-2 rounded-xl border border-rose-200 dark:border-rose-500/25 text-rose-600 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-rose-50 dark:hover:bg-red-950/30 active:scale-95 transition"
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Task Guided Flow Sheet: 1. Title -> 2. Description -> 3. Date & Time */}
+      {sheetOpen && (
+        <div className="fixed inset-0 z-50">
+          <button
+            className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+            aria-label="Close"
+            onClick={() => setSheetOpen(false)}
+          />
+          <div
+            style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
+            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+              <div>
+                <b className="text-sm block">{editing ? 'Edit Task' : 'New Task'}</b>
+                {!editing && (
+                  <span className="text-[10px] text-slate-400">
+                    Step {step} of 3 · {step === 1 ? 'Title' : step === 2 ? 'Description' : 'Date & Time'}
+                  </span>
+                )}
+              </div>
               <button className="icon-btn !min-h-[32px] !min-w-[32px]" onClick={() => setSheetOpen(false)}>
                 <X size={16} />
               </button>
             </div>
-            <div className="overflow-y-auto px-3 py-2 space-y-2 flex-1">
-              <input
-                autoFocus
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    saveTask();
-                  }
-                }}
-                placeholder="Task title (e.g. Pay Wi-Fi bill)"
-                className="input-base text-base font-medium py-1.5"
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="input-base text-base sm:text-sm py-1.5 px-2"
-                />
-                <input
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  className="input-base text-base sm:text-sm py-1.5 px-2"
-                />
+
+            {/* Step Tabs (when creating) */}
+            {!editing && (
+              <div className="grid grid-cols-3 gap-1.5 px-3.5 pt-2.5 shrink-0">
+                {([
+                  [1, '1. Title'],
+                  [2, '2. Description'],
+                  [3, '3. Date & Time'],
+                ] as const).map(([s, label]) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => goToStep(s)}
+                    className={`rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                      step === s
+                        ? 'bg-indigo-600 dark:bg-cyan-500 text-white shadow-sm'
+                        : step > s
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-1">
-                  {(['none', 'daily', 'monthly'] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRepeat(r)}
-                      className={`chip !min-h-[30px] px-2.5 capitalize ${
-                        repeat === r
-                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
-                          : ''
-                      }`}
-                    >
-                      {r === 'none' ? 'Once' : r}
-                    </button>
-                  ))}
+            )}
+
+            <div className="overflow-y-auto px-3.5 py-3 space-y-3 flex-1">
+              {/* Step 1 / Section 1: Title */}
+              {(editing || step === 1) && (
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    1. Task Title <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    autoFocus={!editing || step === 1}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !editing) {
+                        e.preventDefault();
+                        goToStep(2);
+                      }
+                    }}
+                    placeholder="e.g. Pay Wi-Fi bill, Call bank..."
+                    className="input-base text-base font-medium py-2"
+                  />
                 </div>
-                <div className="flex items-center gap-1">
-                  {(['low', 'medium', 'high'] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPriority(p)}
-                      className={`chip !min-h-[30px] px-2 capitalize ${
-                        priority === p
-                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
-                          : ''
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
+              )}
+
+              {/* Step 2 / Section 2: Description / Note */}
+              {(editing || step === 2) && (
+                <div className="space-y-1.5">
+                  {!editing && title.trim() && (
+                    <div className="rounded-lg bg-slate-100/80 dark:bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 truncate">
+                      Task: {title.trim()}
+                    </div>
+                  )}
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    2. Description / Note <span className="text-slate-400 font-normal">(optional)</span>
+                  </label>
+                  <textarea
+                    autoFocus={!editing && step === 2}
+                    rows={3}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Write details, steps, or notes about this task..."
+                    className="input-base text-sm py-2 resize-none leading-relaxed"
+                  />
                 </div>
-              </div>
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    saveTask();
-                  }
-                }}
-                placeholder="Note (optional)"
-                className="input-base text-base sm:text-sm py-1.5"
-              />
+              )}
+
+              {/* Step 3 / Section 3: Date & Time */}
+              {(editing || step === 3) && (
+                <div className="space-y-2.5">
+                  {!editing && title.trim() && (
+                    <div className="rounded-lg bg-slate-100/80 dark:bg-white/5 px-2.5 py-1.5 space-y-0.5">
+                      <b className="block text-xs text-slate-800 dark:text-zinc-200 truncate">{title.trim()}</b>
+                      {note.trim() && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{note.trim()}</p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      3. Date &amp; Time
+                    </label>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDate(todayISO())}
+                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === todayISO() ? 'ring-1 ring-cyan-500 text-cyan-600 dark:text-cyan-300 font-semibold' : ''}`}
+                      >
+                        Today
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDate(addDaysISO(todayISO(), 1))}
+                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === addDaysISO(todayISO(), 1) ? 'ring-1 ring-cyan-500 text-cyan-600 dark:text-cyan-300 font-semibold' : ''}`}
+                      >
+                        Tomorrow
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="input-base text-base sm:text-sm py-2 px-2"
+                    />
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="input-base text-base sm:text-sm py-2 px-2"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+                    <div className="flex items-center gap-1">
+                      {(['none', 'daily', 'monthly'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setRepeat(r)}
+                          className={`chip !min-h-[30px] px-2.5 capitalize ${
+                            repeat === r
+                              ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                              : ''
+                          }`}
+                        >
+                          {r === 'none' ? 'Once' : r}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {(['low', 'medium', 'high'] as const).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setPriority(p)}
+                          className={`chip !min-h-[30px] px-2 capitalize ${
+                            priority === p
+                              ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                              : ''
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
-              <button
-                type="button"
-                onClick={saveTask}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
-              >
-                <Plus size={16} /> Save Reminder
-              </button>
+
+            {/* Footer Controls */}
+            <div className="px-3.5 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
+              {editing ? (
+                <button
+                  type="button"
+                  onClick={saveTask}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
+                >
+                  <Check size={16} /> Save Changes
+                </button>
+              ) : (
+                <div className="flex gap-2">
+                  {step > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold flex items-center gap-1 active:scale-95 transition"
+                    >
+                      <ArrowLeft size={14} /> Back
+                    </button>
+                  )}
+                  {step < 3 ? (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(step === 1 ? 2 : 3)}
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                    >
+                      {step === 1 ? 'Next: Description' : note.trim() ? 'Next: Date & Time' : 'Skip to Date & Time'}
+                      <ArrowRight size={15} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={saveTask}
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                    >
+                      <Plus size={16} /> Save Reminder
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Undo Delete Toast */}
+      {undo && (
+        <div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-slate-900 dark:bg-zinc-900 text-white border border-white/10 rounded-xl px-3.5 py-2 text-xs flex items-center gap-3 shadow-xl">
+          <span className="truncate">{undo.label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              undo.restore();
+              setUndo(null);
+            }}
+            className="font-bold flex items-center gap-1 text-cyan-400 hover:text-cyan-300 shrink-0"
+          >
+            <Undo2 size={14} /> Undo
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setUndo(null)}
+            className="text-slate-400 hover:text-white shrink-0"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
     </div>
