@@ -300,7 +300,7 @@ export function TodoReminder({
       )}
 
       {/* Summary Card */}
-      <section className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-white via-indigo-50/60 to-violet-100/50 shadow-[0_8px_24px_-6px_rgba(79,70,229,0.14)] dark:border-indigo-500/20 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/35">
+      <section className="hero-card overflow-hidden rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]">
         <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-slate-800/80">
           <div className="px-2 py-2.5 text-center">
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">Pending</span>
@@ -336,7 +336,7 @@ export function TodoReminder({
         </div>
         <button
           onClick={() => openForm()}
-          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold shadow-sm"
+          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-xs font-semibold shadow-sm"
         >
           <Plus size={14} /> Add Task
         </button>
@@ -441,7 +441,7 @@ export function TodoReminder({
       {sheetOpen && (
         <div className="fixed inset-0 z-50">
           <button className="absolute inset-0 bg-slate-950/50" aria-label="Close" onClick={() => setSheetOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] space-y-2.5 shadow-2xl">
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] space-y-2.5 shadow-2xl">
             <div className="flex items-center justify-between">
               <b className="text-sm">{editing ? 'Edit Task' : 'New Task & Reminder'}</b>
               <button className="icon-btn !min-h-[32px] !min-w-[32px]" onClick={() => setSheetOpen(false)}>
@@ -517,7 +517,7 @@ export function TodoReminder({
             />
             <button
               onClick={saveTask}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold flex items-center justify-center gap-1"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
             >
               <Plus size={16} /> Save Reminder
             </button>
