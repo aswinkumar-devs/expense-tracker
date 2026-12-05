@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <script>
+      (function(){try{var d=localStorage.getItem('bet-dark');if(d==='1'||(!d&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.classList.add('dark')}catch(e){}})();
+    </script>
 
     <title>Monthly Expense Tracker</title>
     <meta name="description" content="Track daily and monthly expenses." />

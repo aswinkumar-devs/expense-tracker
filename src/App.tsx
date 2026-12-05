@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3, CheckSquare, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, History, Home, Menu, Moon, Plus, RotateCcw, Search, Settings, Sun, Upload, Wallet, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
@@ -49,7 +49,33 @@ function Tracker(){
   const [dark,setDark]=useState(()=>localStorage.getItem('bet-dark')?localStorage.getItem('bet-dark')==='1':matchMedia('(prefers-color-scheme: dark)').matches);
   const [clearConfirm,setClearConfirm]=useState(false);
   const [menuOpen,setMenuOpen]=useState(false);
+  const [splash,setSplash]=useState<'show'|'zoom'|'done'>('show');
+  const [splashRun,setSplashRun]=useState(0);
+  const lastHomeTap=useRef(0);
+  const [flyAngle,setFlyAngle]=useState(()=>Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
   const [editingBudget,setEditingBudget]=useState(false);
+
+  useEffect(()=>{
+    setSplash('show');
+    const t1=setTimeout(()=>setSplash('zoom'),1450);
+    const t2=setTimeout(()=>setSplash('done'),1860);
+    return()=>{clearTimeout(t1);clearTimeout(t2)};
+  },[splashRun]);
+
+  function handleHomeTap(){
+    const now=Date.now();
+    if(now-lastHomeTap.current<360){
+      lastHomeTap.current=0;
+      setTab('home');
+      setStore(s=>setActiveMonth(ensureCurrentMonth(s),currentMonthKey()));
+      setFlyAngle(Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
+      window.scrollTo({top:0,behavior:'smooth'});
+      setSplashRun(n=>n+1);
+      return;
+    }
+    lastHomeTap.current=now;
+    setTab('home');
+  }
   const [budgetInput,setBudgetInput]=useState('');
   const [kbInset,setKbInset]=useState<{bottom:number;maxH?:number}>({bottom:0});
 
@@ -156,6 +182,103 @@ function Tracker(){
   const dayGroups=useMemo(()=>{const map=new Map<string,ExpenseRow[]>;for(const r of filtered){const a=map.get(r.date)||[];a.push(r);map.set(r.date,a)}return [...map.entries()].sort((a,b)=>b[0].localeCompare(a[0]))},[filtered]);
 
   return <div className="relative min-h-screen bg-aurora text-slate-900 dark:text-slate-100 pb-20">
+    {splash!=='done'&&<div key={splashRun} onClick={()=>setSplash('done')} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
+      {/* Full-screen sweeping flight trail (exact -12vw,78vh -> 112vw,18vh path) */}
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none fixed inset-0 w-full h-full">
+        <defs>
+          <linearGradient id="trailGrad" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stopColor="#4f46e5" stopOpacity="0"/>
+            <stop offset="35%" stopColor="#06b6d4" stopOpacity="0.9"/>
+            <stop offset="75%" stopColor="#38bdf8"/>
+            <stop offset="100%" stopColor="#10b981"/>
+          </linearGradient>
+        </defs>
+        <path d="M -120 780 L 1120 180" fill="none" stroke="url(#trailGrad)" strokeWidth="14" strokeOpacity="0.24" strokeLinecap="round" className="k-trail"/>
+        <path d="M -120 780 L 1120 180" fill="none" stroke="url(#trailGrad)" strokeWidth="5" strokeDasharray="16 14" strokeLinecap="round" className="k-trail"/>
+      </svg>
+
+      {/* Full-screen flying paper arrow + larger wake + birds */}
+      <div className="pointer-events-none fixed inset-0">
+        <div style={{'--fly-angle':`${flyAngle}deg`} as React.CSSProperties} className="k-arrow absolute left-0 top-0 -ml-12 -mt-8 flex items-center">
+          {/* Larger trailing speed wake behind the arrow */}
+          <svg viewBox="0 0 140 56" className="k-wake -mr-6 w-36 h-14 overflow-visible">
+            <defs>
+              <linearGradient id="wakeG" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#06b6d4" stopOpacity="0"/>
+                <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.85"/>
+              </linearGradient>
+            </defs>
+            <path d="M 10 18 L 136 22" stroke="url(#wakeG)" strokeWidth="3.5" strokeLinecap="round"/>
+            <path d="M 0 28 L 140 28" stroke="url(#wakeG)" strokeWidth="5" strokeLinecap="round"/>
+            <path d="M 18 38 L 136 34" stroke="url(#wakeG)" strokeWidth="3" strokeLinecap="round"/>
+          </svg>
+          {/* Large 3D Paper Arrow aligned straight +X */}
+          <svg viewBox="0 0 88 58" className="w-24 h-16 overflow-visible drop-shadow-[0_0_22px_rgba(6,182,212,0.7)]">
+            <path d="M 4 8 L 84 29 L 18 29 Z" fill="#38bdf8"/>
+            <path d="M 18 29 L 84 29 L 12 42 Z" fill="#06b6d4"/>
+            <path d="M 12 42 L 84 29 L 4 50 Z" fill="#4f46e5"/>
+            <path d="M 48 29 L 84 29 L 44 22 Z" fill="#ecfeff" opacity="0.7"/>
+          </svg>
+        </div>
+
+        <svg viewBox="0 0 32 16" className="k-bird-1 absolute left-0 top-0 w-9 h-4.5 overflow-visible">
+          <path d="M 2 10 Q 9 2 16 8 Q 23 2 30 10" fill="none" stroke="#06b6d4" strokeWidth="2.8" strokeLinecap="round" className="k-wing"/>
+        </svg>
+        <svg viewBox="0 0 32 16" className="k-bird-2 absolute left-0 top-0 w-7 h-3.5 overflow-visible">
+          <path d="M 2 10 Q 9 2 16 8 Q 23 2 30 10" fill="none" stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" className="k-wing"/>
+        </svg>
+        <svg viewBox="0 0 32 16" className="k-bird-3 absolute left-0 top-0 w-8 h-4 overflow-visible">
+          <path d="M 2 10 Q 9 2 16 8 Q 23 2 30 10" fill="none" stroke="#10b981" strokeWidth="2.6" strokeLinecap="round" className="k-wing"/>
+        </svg>
+
+        {/* Ambient floating dots spread across the entire screen */}
+        <span style={{left:'12%',top:'18%','--d':'0.1s'} as React.CSSProperties} className="k-spark absolute w-3 h-3 rounded-full bg-cyan-400/80"/>
+        <span style={{left:'82%',top:'22%','--d':'0.22s'} as React.CSSProperties} className="k-spark absolute w-3.5 h-3.5 rounded-lg rotate-12 border-2 border-indigo-400/70"/>
+        <span style={{left:'18%',top:'74%','--d':'0.28s'} as React.CSSProperties} className="k-spark absolute w-3.5 h-3.5 rounded-lg -rotate-12 border-2 border-cyan-400/70"/>
+        <span style={{left:'78%',top:'76%','--d':'0.18s'} as React.CSSProperties} className="k-spark absolute w-3 h-3 rounded-full bg-emerald-400/80"/>
+        <span style={{left:'50%',top:'14%','--d':'0.35s'} as React.CSSProperties} className="k-spark absolute w-2.5 h-2.5 rounded-full bg-sky-400/80"/>
+        <span style={{left:'88%',top:'52%','--d':'0.4s'} as React.CSSProperties} className="k-spark absolute w-2.5 h-2.5 rounded-full bg-cyan-400/80"/>
+        <span style={{left:'10%',top:'46%','--d':'0.32s'} as React.CSSProperties} className="k-spark absolute w-3 h-3 rounded-full bg-indigo-400/75"/>
+      </div>
+
+      {/* Crisp centered brand letters tailored to Expense & Wallet Tracker */}
+      <div className="relative flex flex-col items-center">
+        <div className="flex items-center gap-2 mb-2">
+          <span style={{'--d':'0.12s'} as React.CSSProperties} className="k-dot w-2.5 h-2.5 rounded-full bg-indigo-500"/>
+          <span style={{'--d':'0.22s'} as React.CSSProperties} className="k-dot w-3 h-3 rounded-full bg-cyan-400"/>
+          <span style={{'--d':'0.32s'} as React.CSSProperties} className="k-dot w-2.5 h-2.5 rounded-full bg-emerald-400"/>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-baseline text-2xl sm:text-3xl font-black tracking-tight">
+            {[
+              {ch:'E',c:'text-indigo-600 dark:text-indigo-400',d:'0.08s'},
+              {ch:'x',c:'text-indigo-500 dark:text-sky-400',d:'0.13s'},
+              {ch:'p',c:'text-sky-500 dark:text-sky-300',d:'0.18s'},
+              {ch:'e',c:'text-cyan-500 dark:text-cyan-400',d:'0.23s'},
+              {ch:'n',c:'text-cyan-600 dark:text-cyan-300',d:'0.28s'},
+              {ch:'s',c:'text-teal-500 dark:text-teal-400',d:'0.33s'},
+              {ch:'e',c:'text-emerald-500 dark:text-emerald-400',d:'0.38s'},
+            ].map((item,idx)=>(
+              <span key={idx} style={{'--d':item.d} as React.CSSProperties} className={`k-letter ${item.c}`}>{item.ch}</span>
+            ))}
+          </div>
+          <span style={{'--d':'0.44s'} as React.CSSProperties} className="k-dot inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white text-base font-black shadow-lg shadow-cyan-500/30">
+            ₹
+          </span>
+        </div>
+
+        <div className="flex items-baseline text-sm font-bold tracking-[0.22em] uppercase mt-1">
+          {'TRACKER'.split('').map((ch,idx)=>(
+            <span key={idx} style={{'--d':`${0.42+idx*0.04}s`} as React.CSSProperties} className="k-letter text-slate-700 dark:text-zinc-200">{ch}</span>
+          ))}
+        </div>
+
+        <p style={{'--d':'0.72s'} as React.CSSProperties} className="k-dot mt-2 text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-cyan-400/80">
+          Daily Spend · Wallet · Savings
+        </p>
+      </div>
+    </div>}
     <FloatingShapes/>
     <header className="sticky top-0 z-30 h-12 bg-white/75 dark:bg-black/85 backdrop-blur-xl border-b border-indigo-100/80 dark:border-white/10 shadow-[0_1px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.7)] flex items-center px-3 gap-2">
       <button className="icon-btn" aria-label="Previous month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,-1)))}><ChevronLeft size={18}/></button>
@@ -254,7 +377,7 @@ function Tracker(){
       <ColumnSettings store={store} setStore={setStore} notify={notify}/>
     </main>}
 
-    <nav className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/80 dark:bg-black/85 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex"><TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={()=>setTab('home')}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>setTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>setTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>setTab('history')}/></nav>
+    <nav className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/80 dark:bg-black/85 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex"><TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>setTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>setTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>setTab('history')}/></nav>
     {tab==='home'&&<button onClick={()=>openSheet()} className="fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition" aria-label="Add entry"><Plus size={24}/></button>}
 
     {sheet&&<div className="fixed inset-0 z-50"><button className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close entry sheet" onClick={closeSheet}/><div style={{bottom:kbInset.bottom,maxHeight:kbInset.maxH?`${kbInset.maxH}px`:'92dvh'}} className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl">
