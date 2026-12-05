@@ -331,7 +331,48 @@ function Tracker(){
         <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span>
       </button>
       <button className="icon-btn active:scale-90" aria-label="Next month" onClick={()=>setStore(s=>setActiveMonth(s,shiftMonth(month.monthKey,1)))}><ChevronRight size={18}/></button>
-      <button className="icon-btn" aria-label="Toggle dark mode" onClick={toggleTheme}><span className={`inline-flex transition-transform duration-300 ${dark?'rotate-0 scale-105':'-rotate-12'}`}>{dark?<Sun size={18} className="text-amber-400"/>:<Moon size={18} className="text-indigo-600"/>}</span></button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={dark}
+        aria-label="Toggle dark mode"
+        onClick={toggleTheme}
+        className={`relative inline-flex h-7 w-14 shrink-0 items-center rounded-full border p-0.5 transition-all duration-500 active:scale-95 overflow-hidden shadow-inner ${
+          dark
+            ? 'border-cyan-500/35 bg-gradient-to-r from-[#04060c] via-[#0a1326] to-[#0f172a]'
+            : 'border-sky-300/80 bg-gradient-to-r from-sky-400 via-sky-300 to-cyan-200'
+        }`}
+      >
+        {/* Night twinkling stars */}
+        <span className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${dark?'opacity-100':'opacity-0'}`}>
+          <span className="animate-twinkle absolute left-2 top-1.5 w-1 h-1 rounded-full bg-white"/>
+          <span className="animate-twinkle absolute left-4.5 top-3.5 w-1.5 h-1.5 rounded-full bg-cyan-300" style={{animationDelay:'0.6s'}}/>
+          <span className="animate-twinkle absolute left-3 top-4.5 w-0.5 h-0.5 rounded-full bg-sky-200" style={{animationDelay:'1.1s'}}/>
+        </span>
+        {/* Day drifting clouds */}
+        <span className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${dark?'opacity-0':'opacity-100'}`}>
+          <span className="animate-cloud absolute right-1.5 top-1.5 w-4 h-2 rounded-full bg-white/90"/>
+          <span className="animate-cloud absolute right-3.5 top-3.5 w-3 h-1.5 rounded-full bg-white/75" style={{animationDelay:'0.5s'}}/>
+        </span>
+        {/* Sliding Sun / Moon orb */}
+        <span
+          className={`relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full shadow-md transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            dark
+              ? 'translate-x-7 bg-gradient-to-br from-slate-100 to-cyan-200 shadow-cyan-400/40 rotate-[360deg]'
+              : 'translate-x-0 bg-gradient-to-br from-amber-300 to-amber-500 shadow-amber-400/60 rotate-0'
+          }`}
+          style={{height:'22px',width:'22px'}}
+        >
+          {dark ? (
+            <span className="relative w-full h-full rounded-full overflow-hidden">
+              <span className="absolute right-1 top-1 w-1.5 h-1.5 rounded-full bg-slate-300/80"/>
+              <span className="absolute left-1.5 bottom-1.5 w-1 h-1 rounded-full bg-slate-300/70"/>
+            </span>
+          ) : (
+            <Sun size={13} className="text-amber-50 drop-shadow-sm"/>
+          )}
+        </span>
+      </button>
       <button className="icon-btn relative" aria-label="Open menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(o=>!o)}>
         <span className={`inline-flex transition-transform duration-200 ${menuOpen?'rotate-90':'rotate-0'}`}>{menuOpen?<X size={18}/>:<Menu size={18}/>}</span>
         {!menuOpen&&dueTodoCount>0&&<span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse"/>}
