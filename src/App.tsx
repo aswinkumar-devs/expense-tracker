@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BarChart3, Check, CheckSquare, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, History, Home, Menu, Moon, Plus, RotateCcw, Search, Settings, Sun, Upload, Wallet, X, Trash2, Pencil, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Check, CheckSquare, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, Heart, History, Home, Menu, Moon, Plus, Receipt, RotateCcw, Search, Settings, Sun, Upload, Wallet, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
 import { monthlyTotal, todaysExpense, averageDaily, remainingBudget } from './lib/calculator';
@@ -8,11 +8,13 @@ import { exportMonthCSV } from './lib/csv';
 import { ToastProvider, useToast } from './components/Toast';
 import { SalaryTracker } from './components/SalaryTracker';
 import { TodoReminder, useTodoReminderWatcher } from './components/TodoReminder';
+import { DailyNatureBanner } from './components/DailyNatureBanner';
+import { type DailyQuote, ensureInitialDailyQuote, fetchLiveDailyQuote, getDailyQuoteTheme } from './lib/dailyQuote';
 
 const LS_LAST_BACKUP='busExpenseTracker.lastBackup';
 
-type Tab='home'|'history'|'stats'|'salary'|'todos'|'settings';
-const TAB_ORDER:Tab[]=['home','salary','stats','history','todos','settings'];
+type Tab='home'|'expenses'|'history'|'stats'|'salary'|'todos'|'settings';
+const TAB_ORDER:Tab[]=['home','expenses','salary','stats','history','todos','settings'];
 
 const FLOATING_SHAPES=[
   {left:'6%',size:44,dur:'19s',delay:'0s',kind:'outline',color:'border-sky-400/45 dark:border-indigo-400/35'},
@@ -381,8 +383,8 @@ function Tracker(){
     </header>
     {menuOpen&&<div className="fixed inset-0 z-40" onClick={()=>setMenuOpen(false)}>
       <div onClick={e=>e.stopPropagation()} className="animate-menu-in absolute right-3 top-14 w-56 rounded-2xl border border-indigo-100 dark:border-white/15 bg-white/95 dark:bg-[#0a0a0c]/95 backdrop-blur-xl shadow-xl p-1.5 space-y-1">
-        <button onClick={()=>{switchTab('salary');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='salary'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-          <Wallet size={16} className="text-indigo-500"/><span>Salary &amp; Wallet</span>
+        <button onClick={()=>{switchTab('history');setMenuOpen(false)}} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='history'?'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+          <History size={16} className="text-cyan-500"/><span>History</span>
         </button>
         <button onClick={()=>{switchTab('todos');setMenuOpen(false)}} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${tab==='todos'?'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300':'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
           <span className="flex items-center gap-2.5"><CheckSquare size={16} className="text-emerald-500"/><span>Tasks &amp; Reminders</span></span>
@@ -397,6 +399,22 @@ function Tracker(){
 
     <div className="overflow-x-hidden">
     {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
+      <HomeDashboard
+        month={month}
+        total={total}
+        todayTotal={todayTotal}
+        left={left}
+        budgetPct={budgetPct}
+        dueTodoCount={dueTodoCount}
+        visibleColumns={visibleColumns}
+        flashKey={flashKey}
+        onNavigate={switchTab}
+        onQuickAdd={()=>openSheet()}
+        onBackToday={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))}
+      />
+    </main>}
+
+    {tab==='expenses'&&<main key={`expenses-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
       {month.monthKey!==currentMonthKey()&&<div className="flex justify-end px-1 text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="font-medium text-indigo-600 dark:text-indigo-400">Back to today</button></div>}
       <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card overflow-hidden rounded-2xl border ${budgetPct>=100?'border-rose-300/80 bg-gradient-to-br from-rose-50 to-white shadow-sm dark:border-rose-500/35 dark:from-rose-950/45 dark:to-[#0a0a0c]':budgetPct>=80?'border-amber-300/80 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:border-amber-500/35 dark:from-amber-950/35 dark:to-[#0a0a0c]':'border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]'}`}>
         <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-slate-800/80">
@@ -466,10 +484,10 @@ function Tracker(){
     </div>
 
     <nav style={{transform:'translate3d(0,0,0)'}} className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/85 dark:bg-black/90 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex">
-      {['home','salary','stats','history'].includes(tab)&&<span style={{transform:`translateX(${['home','salary','stats','history'].indexOf(tab)*100}%)`}} className="pointer-events-none absolute top-0 left-0 w-1/4 flex justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"><span className="w-10 h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.7)]"/></span>}
-      <TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>switchTab('history')}/>
+      {['home','expenses','salary','stats'].includes(tab)&&<span style={{transform:`translateX(${['home','expenses','salary','stats'].indexOf(tab)*100}%)`}} className="pointer-events-none absolute top-0 left-0 w-1/4 flex justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"><span className="w-10 h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.7)]"/></span>}
+      <TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Receipt size={19}/>} label="Expenses" active={tab==='expenses'} onClick={()=>switchTab('expenses')}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/>
     </nav>
-    {tab==='home'&&<button onClick={()=>openSheet()} className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 active:scale-90 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition-all duration-200" aria-label="Add entry"><Plus size={24} className="transition-transform duration-200 group-hover:rotate-90"/></button>}
+    {(tab==='home'||tab==='expenses')&&<button onClick={()=>openSheet()} className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 active:scale-90 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition-all duration-200" aria-label="Add entry"><Plus size={24} className="transition-transform duration-200 group-hover:rotate-90"/></button>}
 
     {sheet&&<div className="fixed inset-0 z-50"><button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close entry sheet" onClick={closeSheet}/><div style={{bottom:kbInset.bottom,maxHeight:kbInset.maxH?`${kbInset.maxH}px`:'92dvh'}} className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl">
       {editing?<>
@@ -530,6 +548,198 @@ function Tracker(){
     {undo&&<div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg"><span>{undo.label}</span><button onClick={()=>{undo.action();setUndo(null)}} className="font-bold flex items-center gap-1 text-blue-400"><Undo2 size={14}/>Undo</button><button aria-label="Dismiss" onClick={()=>setUndo(null)} className="text-gray-400 hover:text-white"><X size={14}/></button></div>}
     {clearConfirm&&<div className="animate-fade-in fixed inset-0 z-[70] bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3"><div className="animate-pop-in bg-white dark:bg-[#0a0a0c] border border-slate-200 dark:border-white/15 rounded-2xl p-4 w-full max-w-sm shadow-2xl"><b className="text-sm">Clear this month's entries?</b><p className="text-xs text-gray-500 my-2">Entries can be restored with Undo.</p><div className="flex gap-2"><button onClick={()=>setClearConfirm(false)} className="flex-1 py-2 border dark:border-white/15 rounded-xl active:scale-95 transition">Cancel</button><button onClick={clearMonthNow} className="flex-1 py-2 rounded-xl bg-red-600 text-white active:scale-95 transition">Clear</button></div></div></div>}
   </div>
+}
+
+function HomeDashboard({
+  month,total,todayTotal,left,budgetPct,dueTodoCount,visibleColumns,flashKey,onNavigate,onQuickAdd,onBackToday
+}:{
+  month:ReturnType<typeof getActiveMonth>;
+  total:number;
+  todayTotal:number;
+  left:number;
+  budgetPct:number;
+  dueTodoCount:number;
+  visibleColumns:Store['schema']['columns'];
+  flashKey:number;
+  onNavigate:(t:Tab)=>void;
+  onQuickAdd:()=>void;
+  onBackToday:()=>void;
+}){
+  const wallet=useMemo(()=>{
+    try{
+      const raw=localStorage.getItem('salaryTracker.v1');
+      if(!raw)return {salary:0,expenses:0,savings:0,income:0,goal:0};
+      const parsed=JSON.parse(raw);
+      const months=parsed.months||parsed;
+      const m=months?.[month.monthKey]||{};
+      const entries=(m.entries||[]) as Array<{kind:string;amount:number}>;
+      const prevKeys=Object.keys(months||{}).filter(k=>k<month.monthKey).sort().reverse();
+      const salary=m.salary??(prevKeys.length?months[prevKeys[0]]?.salary||0:0);
+      const expenses=entries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
+      const savings=entries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
+      const income=entries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
+      return {salary,expenses,savings,income,goal:m.savingsGoal||0};
+    }catch{return {salary:0,expenses:0,savings:0,income:0,goal:0}}
+  },[month.monthKey]);
+
+  const todos=useMemo(()=>{
+    try{
+      const raw=localStorage.getItem('todoReminders.v1');
+      const list=(raw?JSON.parse(raw):[]) as Array<{id:string;title:string;date:string;time:string;done:boolean}>;
+      return Array.isArray(list)?list.filter(t=>!t.done).sort((a,b)=>`${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)):[];
+    }catch{return []}
+  },[dueTodoCount]);
+
+  const walletBalance=wallet.salary+wallet.income-wallet.expenses-wallet.savings;
+  const todayRows=month.rows.filter(r=>r.date===todayISO());
+  const topRoute=useMemo(()=>{
+    const map=new Map<string,number>();
+    for(const r of month.rows)map.set(r.columnId,(map.get(r.columnId)||0)+r.amount);
+    const best=[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
+    if(!best)return null;
+    const col=visibleColumns.find(c=>c.id===best[0]);
+    return {label:col?.shortLabel||col?.label||'Other',amount:best[1]};
+  },[month.rows,visibleColumns]);
+
+  const [dailyQuote,setDailyQuote]=useState<DailyQuote>(()=>ensureInitialDailyQuote());
+  const quoteTheme=useMemo(()=>getDailyQuoteTheme(dailyQuote.date),[dailyQuote.date]);
+
+  useEffect(()=>{
+    let active=true;
+    const syncToday=()=>{
+      const today=todayISO();
+      const current=ensureInitialDailyQuote(today);
+      if(active)setDailyQuote(current);
+      if(current.source==='live')return;
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+      fetchLiveDailyQuote(today).then(live=>{
+        if(active&&live)setDailyQuote(live);
+      });
+    };
+    syncToday();
+    const onVisible=()=>{
+      if(document.visibilityState==='visible')syncToday();
+    };
+    window.addEventListener('online',syncToday);
+    document.addEventListener('visibilitychange',onVisible);
+    return()=>{
+      active=false;
+      window.removeEventListener('online',syncToday);
+      document.removeEventListener('visibilitychange',onVisible);
+    };
+  },[]);
+
+  return <>
+    {month.monthKey!==currentMonthKey()&&<div className="flex justify-end px-1 text-xs"><button onClick={onBackToday} className="font-medium text-indigo-600 dark:text-cyan-400">Back to today</button></div>}
+
+    {/* Overall Snapshot Card */}
+    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card overflow-hidden rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]`}>
+      <div className="flex items-center justify-between px-3 py-2 border-b border-cyan-100/80 dark:border-white/10 text-xs">
+        <b className="text-slate-800 dark:text-white">{formatMonthLabel(month.monthKey)} · Overview</b>
+        <span className="text-[11px] text-slate-500 dark:text-cyan-400/80">Today {formatINR(todayTotal)}</span>
+      </div>
+      <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-white/10">
+        <div className="px-2 py-3 text-center"><span className="block text-[11px] text-slate-500 dark:text-slate-400">Daily Spend</span><strong className="mt-0.5 block text-base text-slate-950 dark:text-white">{formatINR(total)}</strong></div>
+        <div className="px-2 py-3 text-center"><span className="block text-[11px] text-slate-500 dark:text-slate-400">Wallet Bal</span><strong className={`mt-0.5 block text-base ${walletBalance<0?'text-rose-600 dark:text-red-400':'text-indigo-600 dark:text-cyan-400'}`}>{formatINR(walletBalance)}</strong></div>
+        <div className="px-2 py-3 text-center"><span className="block text-[11px] text-slate-500 dark:text-slate-400">Saved</span><strong className="mt-0.5 block text-base text-emerald-600 dark:text-emerald-400">{formatINR(wallet.savings)}</strong></div>
+      </div>
+      <div className="h-1.5 bg-slate-100 dark:bg-slate-800/90"><div className={`progress-shimmer h-full rounded-r-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-500 to-red-500':budgetPct>=80?'bg-gradient-to-r from-amber-500 to-orange-500':'bg-gradient-to-r from-indigo-500 via-sky-500 to-cyan-400'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
+    </section>
+
+    {/* Module Shortcuts */}
+    <div className="grid grid-cols-3 gap-2">
+      <button onClick={()=>onNavigate('expenses')} className="panel !p-2.5 flex flex-col items-center gap-1 hover:-translate-y-0.5 active:scale-95 transition-all">
+        <Receipt size={18} className="text-cyan-500"/>
+        <b className="text-xs">Expenses</b>
+        <span className="text-[10px] text-slate-400">{month.rows.length} entries</span>
+      </button>
+      <button onClick={()=>onNavigate('salary')} className="panel !p-2.5 flex flex-col items-center gap-1 hover:-translate-y-0.5 active:scale-95 transition-all">
+        <Wallet size={18} className="text-indigo-500 dark:text-cyan-400"/>
+        <b className="text-xs">Wallet</b>
+        <span className="text-[10px] text-slate-400">Sal {formatINR(wallet.salary)}</span>
+      </button>
+      <button onClick={()=>onNavigate('todos')} className="panel !p-2.5 relative flex flex-col items-center gap-1 hover:-translate-y-0.5 active:scale-95 transition-all">
+        <CheckSquare size={18} className="text-emerald-500"/>
+        <b className="text-xs">Tasks</b>
+        <span className="text-[10px] text-slate-400">{todos.length} pending</span>
+        {dueTodoCount>0&&<span className="absolute top-1.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">{dueTodoCount}</span>}
+      </button>
+    </div>
+
+    {/* Daily Expenses Card */}
+    <section className="panel space-y-2">
+      <div className="flex items-center justify-between">
+        <b className="text-xs flex items-center gap-1.5"><Receipt size={14} className="text-cyan-500"/> Daily Expenses</b>
+        <div className="flex items-center gap-2 text-[11px]">
+          <button onClick={onQuickAdd} className="font-semibold text-emerald-600 dark:text-emerald-400">+ Quick log</button>
+          <button onClick={()=>onNavigate('expenses')} className="font-semibold text-indigo-600 dark:text-cyan-400">Open →</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1 border-t border-slate-100 dark:border-white/10">
+        <div><span className="text-slate-400 block">Today</span><b>{formatINR(todayTotal)}</b> <span className="text-[10px] text-slate-400">({todayRows.length})</span></div>
+        <div><span className="text-slate-400 block">Budget Left</span><b className={left<0?'text-rose-600 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{formatINR(left)}</b></div>
+        <div><span className="text-slate-400 block">Top Spend</span><b className="truncate block">{topRoute?`${topRoute.label} ${formatINR(topRoute.amount)}`:'—'}</b></div>
+      </div>
+    </section>
+
+    {/* Wallet Card */}
+    <section className="panel space-y-2">
+      <div className="flex items-center justify-between">
+        <b className="text-xs flex items-center gap-1.5"><Wallet size={14} className="text-indigo-500 dark:text-cyan-400"/> Salary &amp; Wallet</b>
+        <button onClick={()=>onNavigate('salary')} className="text-[11px] font-semibold text-indigo-600 dark:text-cyan-400">Open →</button>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1 border-t border-slate-100 dark:border-white/10">
+        <div><span className="text-slate-400 block">Salary</span><b>{formatINR(wallet.salary)}</b></div>
+        <div><span className="text-slate-400 block">Spent</span><b className="text-rose-600 dark:text-red-400">{formatINR(wallet.expenses)}</b></div>
+        <div><span className="text-slate-400 block">Goal</span><b className="text-emerald-600 dark:text-emerald-400">{wallet.goal>0?`${Math.min(100,Math.round((wallet.savings/wallet.goal)*100))}%`:'—'}</b></div>
+      </div>
+    </section>
+
+    {/* Tasks & Reminders Card */}
+    <section className="panel space-y-2">
+      <div className="flex items-center justify-between">
+        <b className="text-xs flex items-center gap-1.5"><CheckSquare size={14} className="text-emerald-500"/> Upcoming Tasks</b>
+        <button onClick={()=>onNavigate('todos')} className="text-[11px] font-semibold text-indigo-600 dark:text-cyan-400">Open →</button>
+      </div>
+      {todos.length===0?<p className="text-xs text-slate-400 pt-1 border-t border-slate-100 dark:border-white/10">All caught up! No pending tasks.</p>:<div className="divide-y divide-slate-100 dark:divide-white/10 pt-1 border-t border-slate-100 dark:border-white/10">
+        {todos.slice(0,3).map(t=><div key={t.id} className="flex items-center justify-between py-1.5 text-xs">
+          <span className="truncate font-medium text-slate-800 dark:text-zinc-200">{t.title}</span>
+          <span className="text-[10px] text-slate-400 shrink-0 ml-2">{Number(t.date.slice(8))} {MONTH_NAMES[Number(t.date.slice(5,7))-1].slice(0,3)} · {t.time}</span>
+        </div>)}
+      </div>}
+    </section>
+
+    {/* Daily Nature Scenario Banner */}
+    <DailyNatureBanner />
+
+    {/* Daily Kindness & Strength Notification Quote */}
+    <aside
+      style={{'--quote-bg-light':quoteTheme.lightBg,'--quote-bg-dark':quoteTheme.darkBg} as React.CSSProperties}
+      className={`quote-spotlight quote-sheen relative overflow-hidden rounded-2xl border px-3.5 py-3 transition-all duration-500 ${quoteTheme.border} ${quoteTheme.shadow}`}
+    >
+      <span aria-hidden="true" className="pointer-events-none select-none absolute -top-2 right-3 text-6xl font-serif leading-none text-white/[0.08]">“</span>
+      <span aria-hidden="true" className={`pointer-events-none absolute -bottom-6 -left-6 w-20 h-20 rounded-full blur-xl ${quoteTheme.glow}`}/>
+      <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+        <span className={`inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide ${quoteTheme.pillText}`}>
+          <Heart size={10} className={`${quoteTheme.heart} animate-pulse`}/>
+          Gentle Reminder
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-2 py-0.5 text-[9px] font-medium text-white/80">
+          <span className={`w-1.5 h-1.5 rounded-full ${dailyQuote.source==='live'?'bg-emerald-400 shadow-[0_0_6px_#34d399]':'bg-amber-300'}`}/>
+          {dailyQuote.source==='live'?'Today · Live':'Today'}
+        </span>
+      </div>
+      <div className="relative z-10 flex gap-2.5 items-stretch">
+        <span aria-hidden="true" className={`w-1 shrink-0 rounded-full bg-gradient-to-b ${quoteTheme.bar}`}/>
+        <p className="text-[12px] leading-relaxed font-medium text-white/95">
+          “{dailyQuote.text}”
+        </p>
+      </div>
+      <div className={`relative z-10 mt-2 flex items-center justify-end gap-1 text-[10px] font-semibold ${quoteTheme.author}`}>
+        <span>— {dailyQuote.author}</span>
+      </div>
+    </aside>
+  </>;
 }
 
 function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button onClick={onClick} className={`relative flex-1 flex flex-col items-center justify-center text-[11px] active:scale-95 transition-all duration-200 ${active?'text-indigo-600 dark:text-cyan-400 font-semibold':'text-slate-500 dark:text-slate-400'}`}><span className={`transition-transform duration-300 ${active?'-translate-y-0.5 scale-110':''}`}>{icon}</span><span>{label}</span></button>}
@@ -636,7 +846,11 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
 }
 
 function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActiveMonth>}){
+ const [mode,setMode]=useState<'expenses'|'wallet'|'both'>('expenses');
  const [selectedDay,setSelectedDay]=useState<string|null>(null);
+ const [selectedWalletDay,setSelectedWalletDay]=useState<string|null>(null);
+
+ // --- Daily Expenses Data ---
  const daily=new Map<string,number>();for(const r of month.rows)daily.set(r.date,(daily.get(r.date)||0)+r.amount);const entries=[...daily.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-30);const max=Math.max(...entries.map(v=>v[1]),1);
  const peakEntry=entries.reduce<[string,number]|null>((best,cur)=>!best||cur[1]>best[1]?cur:best,null);
  const activeRows=selectedDay?month.rows.filter(r=>r.date===selectedDay):month.rows;
@@ -655,44 +869,151 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
  const linePath=pts.map((p,idx)=>`${idx===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
  const areaPath=pts.length>1?`${linePath} L${pts[pts.length-1].x.toFixed(1)},${PT+usableH} L${pts[0].x.toFixed(1)},${PT+usableH} Z`:'';
  const fmtDay=(d:string)=>`${Number(d.slice(8))} ${MONTH_NAMES[Number(d.slice(5,7))-1].slice(0,3)}`;
- return <div className="space-y-3" onClick={()=>{if(selectedDay)setSelectedDay(null)}}>
-  <div className="grid grid-cols-2 gap-2">
-   <div className="stat"><span>Last 7 days</span><b>{formatINR(weekly)}</b></div>
-   <div className="stat"><span>vs last month</span><b className={delta>0?'text-red-500 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{delta>=0?'+':''}{delta.toFixed(0)}%</b></div>
+
+ // --- Wallet Data (read-only from salaryTracker.v1) ---
+ const wallet=useMemo(()=>{
+  type WEntry={id:string;date:string;kind:string;category:string;account?:string;amount:number;note?:string};
+  try{
+   const raw=localStorage.getItem('salaryTracker.v1');
+   if(!raw)return {salary:0,goal:0,entries:[] as WEntry[]};
+   const parsed=JSON.parse(raw);
+   const months=parsed.months||parsed;
+   const m=months?.[month.monthKey]||{};
+   const prevKeys=Object.keys(months||{}).filter(k=>k<month.monthKey).sort().reverse();
+   const salary=m.salary??(prevKeys.length?months[prevKeys[0]]?.salary||0:0);
+   return {salary:Number(salary)||0,goal:Number(m.savingsGoal)||0,entries:Array.isArray(m.entries)?(m.entries as WEntry[]):[]};
+  }catch{return {salary:0,goal:0,entries:[] as WEntry[]}}
+ },[month.monthKey]);
+
+ const wIncome=wallet.salary+wallet.entries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
+ const wExpense=wallet.entries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
+ const wSaving=wallet.entries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
+ const wBalance=wIncome-wExpense-wSaving;
+ const wExpPct=wIncome>0?Math.min(100,(wExpense/wIncome)*100):0;
+ const wSavPct=wIncome>0?Math.min(100-wExpPct,(wSaving/wIncome)*100):0;
+ const wSaveRate=wIncome>0?Math.round((wSaving/wIncome)*100):0;
+ const wDailyMap=new Map<string,number>();
+ for(const e of wallet.entries)if(e.kind==='expense'||e.kind==='saving')wDailyMap.set(e.date,(wDailyMap.get(e.date)||0)+e.amount);
+ const wDaily=[...wDailyMap.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-30);
+ const wMaxDay=Math.max(...wDaily.map(v=>v[1]),1);
+ const wPeak=wDaily.reduce<[string,number]|null>((b,c)=>!b||c[1]>b[1]?c:b,null);
+ const wActiveRows=selectedWalletDay?wallet.entries.filter(e=>e.date===selectedWalletDay&&(e.kind==='expense'||e.kind==='saving')):wallet.entries.filter(e=>e.kind==='expense'||e.kind==='saving');
+ const wCatMap=new Map<string,{kind:string;total:number}>();
+ for(const e of wActiveRows){const k=`${e.kind}:${e.category}`;const cur=wCatMap.get(k)||{kind:e.kind,total:0};cur.total+=e.amount;wCatMap.set(k,cur)}
+ const wCats=[...wCatMap.entries()].map(([k,v])=>({cat:k.split(':').slice(1).join(':'),kind:v.kind,total:v.total})).sort((a,b)=>b.total-a.total);
+ const wCatMax=Math.max(...wCats.map(c=>c.total),1);
+ const wAccMap=new Map<string,number>();
+ for(const e of wActiveRows){const acc=e.account||'Bank / UPI';wAccMap.set(acc,(wAccMap.get(acc)||0)+e.amount)}
+ const wAccs=[...wAccMap.entries()].sort((a,b)=>b[1]-a[1]);
+
+ return <div className="space-y-3" onClick={()=>{if(selectedDay)setSelectedDay(null);if(selectedWalletDay)setSelectedWalletDay(null)}}>
+  {/* Mode Switcher */}
+  <div className="panel !p-1 grid grid-cols-3 gap-1" onClick={e=>e.stopPropagation()}>
+   {([['expenses','Daily Expenses'],['wallet','Wallet & Savings'],['both','Both']] as const).map(([id,label])=>(
+    <button key={id} type="button" onClick={()=>setMode(id)} className={`py-1.5 rounded-xl text-xs font-semibold transition-all ${mode===id?'bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-sm':'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+     {label}
+    </button>
+   ))}
   </div>
-  <section className="panel">
-   <div className="flex items-center justify-between gap-2">
-    <b className="text-sm">Spending trend</b>
-    {peakEntry&&<span className="rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">Peak: {fmtDay(peakEntry[0])} · {formatINR(peakEntry[1])}</span>}
+
+  {(mode==='expenses'||mode==='both')&&<div key={`exp-${mode}`} className="animate-tab-in space-y-3">
+   {mode==='both'&&<div className="flex items-center gap-2 px-1"><Receipt size={14} className="text-cyan-500"/><b className="text-xs uppercase tracking-wider text-slate-500 dark:text-cyan-400">Daily Expenses</b></div>}
+   <div className="grid grid-cols-2 gap-2">
+    <div className="stat"><span>Last 7 days</span><b>{formatINR(weekly)}</b></div>
+    <div className="stat"><span>vs last month</span><b className={delta>0?'text-red-500 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{delta>=0?'+':''}{delta.toFixed(0)}%</b></div>
    </div>
-   {entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<>
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[132px] mt-2 overflow-visible select-none">
-     <defs>
-      <linearGradient id="spendArea" x1="0" y1="0" x2="0" y2="1">
-       <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.32"/>
-       <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02"/>
-      </linearGradient>
-     </defs>
-     {[0,0.5,1].map(t=>{const y=PT+usableH*(1-t);return <line key={t} x1={PX} y1={y} x2={W-PX} y2={y} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 3"/>})}
-     {areaPath&&<path d={areaPath} fill="url(#spendArea)"/>}
-     {pts.length>1&&<path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="animate-line-draw"/>}
-     {pts.map(p=>{
-      const isPeak=peakEntry?.[0]===p.date;
-      const isSel=activeEntry?.[0]===p.date;
-      return <g key={p.date} className="cursor-pointer" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===p.date?null:p.date)}}>
-       <circle cx={p.x} cy={p.y} r="10" fill="transparent"/>
-       {isPeak&&<circle cx={p.x} cy={p.y} r="7" fill="#f59e0b" fillOpacity="0.22"/>}
-       <circle cx={p.x} cy={p.y} r={isPeak||isSel?4.2:2.8} fill={isPeak?'#f59e0b':isSel?'#1d4ed8':'#3b82f6'} stroke="#fff" strokeWidth="1.5"/>
-       {isPeak&&<text x={p.x} y={Math.max(10,p.y-9)} textAnchor="middle" className="fill-amber-600 dark:fill-amber-400 text-[9px] font-bold">{formatINR(p.value)}</text>}
-       <text x={p.x} y={H-3} textAnchor="middle" className="fill-gray-400 text-[8px]">{Number(p.date.slice(8))}</text>
-      </g>;
+   <section className="panel">
+    <div className="flex items-center justify-between gap-2">
+     <b className="text-sm">Spending trend</b>
+     {peakEntry&&<span className="rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">Peak: {fmtDay(peakEntry[0])} · {formatINR(peakEntry[1])}</span>}
+    </div>
+    {entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<>
+     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[132px] mt-2 overflow-visible select-none">
+      <defs>
+       <linearGradient id="spendArea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.32"/>
+        <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02"/>
+       </linearGradient>
+      </defs>
+      {[0,0.5,1].map(t=>{const y=PT+usableH*(1-t);return <line key={t} x1={PX} y1={y} x2={W-PX} y2={y} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 3"/>})}
+      {areaPath&&<path d={areaPath} fill="url(#spendArea)"/>}
+      {pts.length>1&&<path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="animate-line-draw"/>}
+      {pts.map(p=>{
+       const isPeak=peakEntry?.[0]===p.date;
+       const isSel=activeEntry?.[0]===p.date;
+       return <g key={p.date} className="cursor-pointer" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===p.date?null:p.date)}}>
+        <circle cx={p.x} cy={p.y} r="10" fill="transparent"/>
+        {isPeak&&<circle cx={p.x} cy={p.y} r="7" fill="#f59e0b" fillOpacity="0.22"/>}
+        <circle cx={p.x} cy={p.y} r={isPeak||isSel?4.2:2.8} fill={isPeak?'#f59e0b':isSel?'#1d4ed8':'#3b82f6'} stroke="#fff" strokeWidth="1.5"/>
+        {isPeak&&<text x={p.x} y={Math.max(10,p.y-9)} textAnchor="middle" className="fill-amber-600 dark:fill-amber-400 text-[9px] font-bold">{formatINR(p.value)}</text>}
+        <text x={p.x} y={H-3} textAnchor="middle" className="fill-gray-400 text-[8px]">{Number(p.date.slice(8))}</text>
+       </g>;
+      })}
+     </svg>
+     {activeEntry&&<div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800"><span>Selected: <b className="text-gray-800 dark:text-gray-200">{fmtDay(activeEntry[0])}</b></span><b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></div>}
+    </>}
+   </section>
+   <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">30-day spending</b>{activeEntry&&<span className="text-xs text-gray-500 dark:text-gray-400">{fmtDay(activeEntry[0])}: <b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">{entries.map(([date,value],idx)=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-cyan-500 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-indigo-600 to-cyan-500':ratio>=0.3?'bg-gradient-to-t from-emerald-500 to-teal-400':'bg-gradient-to-t from-sky-500 to-cyan-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition"><div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div><span className="text-[9px] text-gray-400 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
+   <section key={selectedDay||'month'} className="animate-item-in panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">{selectedDay?`${fmtDay(selectedDay)} expenses`:'Route breakdown (Month)'}</b><div className="flex items-center gap-2"><span className="text-xs font-semibold text-indigo-600 dark:text-cyan-400">{formatINR(selectedTotal)}</span>{selectedDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedDay(null)}} className="text-[11px] font-medium text-slate-500 hover:text-indigo-600">Show all</button>}</div></div>{selectedNotes.length>0&&<p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{selectedNotes.join(' · ')}</p>}<div className="mt-2 space-y-2">{sums.map(({c,value},idx)=>{const pct=value/maxSum*100;return <div key={c.id}><div className="flex justify-between text-xs mb-1"><span>{c.shortLabel||c.label}</span><b>{formatINR(value)}</b></div><div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div className="animate-bar-right h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full" style={{width:`${pct}%`,animationDelay:`${idx*35}ms`}}/></div></div>})}{!sums.length&&<p className="text-xs text-slate-400">No route data</p>}</div></section>
+  </div>}
+
+  {(mode==='wallet'||mode==='both')&&<div key={`wal-${mode}`} className="animate-tab-in space-y-3">
+   {mode==='both'&&<div className="flex items-center gap-2 px-1 pt-2"><Wallet size={14} className="text-indigo-500 dark:text-cyan-400"/><b className="text-xs uppercase tracking-wider text-slate-500 dark:text-cyan-400">Wallet &amp; Savings</b></div>}
+   <div className="grid grid-cols-2 gap-2">
+    <div className="stat"><span>Total Inflow</span><b>{formatINR(wIncome)}</b></div>
+    <div className="stat"><span>Savings Rate</span><b className="text-emerald-600 dark:text-emerald-400">{wSaveRate}% <span className="text-xs font-normal text-slate-400">({formatINR(wSaving)})</span></b></div>
+   </div>
+   <section className="panel space-y-2">
+    <div className="flex items-center justify-between text-xs">
+     <b className="text-sm">Salary Allocation</b>
+     <span className="text-slate-500 dark:text-slate-400">Bal <b className={wBalance<0?'text-rose-600 dark:text-red-400':'text-slate-900 dark:text-white'}>{formatINR(wBalance)}</b></span>
+    </div>
+    <div className="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full flex overflow-hidden">
+     <div className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-500" style={{width:`${wExpPct}%`}}/>
+     <div className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style={{width:`${wSavPct}%`}}/>
+    </div>
+    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+     <span>Expenses <b className="text-rose-600 dark:text-red-400">{formatINR(wExpense)} ({Math.round(wExpPct)}%)</b></span>
+     <span>Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(wSaving)} ({wSaveRate}%)</b></span>
+    </div>
+   </section>
+
+   <section className="panel">
+    <div className="flex items-center justify-between gap-2">
+     <b className="text-sm">Wallet Daily Outflow</b>
+     {wPeak&&<span className="rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">Peak: {fmtDay(wPeak[0])} · {formatINR(wPeak[1])}</span>}
+    </div>
+    {wDaily.length===0?<p className="py-8 text-center text-xs text-slate-400">No wallet outflow recorded this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">
+     {wDaily.map(([date,value],idx)=>{
+      const h=Math.max(12,Math.round((value/wMaxDay)*100));
+      const isSel=selectedWalletDay===date;
+      const isPeak=wPeak?.[0]===date;
+      const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSel?'bg-gradient-to-t from-cyan-500 to-sky-400':'bg-gradient-to-t from-indigo-600 to-cyan-400';
+      return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedWalletDay(isSel?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition">
+       <div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div>
+       <span className="text-[9px] text-gray-400 leading-none">{Number(date.slice(8))}</span>
+      </button>;
      })}
-    </svg>
-    {activeEntry&&<div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800"><span>Selected: <b className="text-gray-800 dark:text-gray-200">{fmtDay(activeEntry[0])}</b></span><b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></div>}
-   </>}
-  </section>
-  <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">30-day spending</b>{activeEntry&&<span className="text-xs text-gray-500 dark:text-gray-400">{fmtDay(activeEntry[0])}: <b className="text-gray-900 dark:text-gray-100">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-gray-400">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">{entries.map(([date,value],idx)=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-cyan-500 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-indigo-600 to-cyan-500':ratio>=0.3?'bg-gradient-to-t from-emerald-500 to-teal-400':'bg-gradient-to-t from-sky-500 to-cyan-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition"><div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div><span className="text-[9px] text-gray-400 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
-  <section key={selectedDay||'month'} className="animate-item-in panel"><div className="flex items-center justify-between gap-2"><b className="text-sm">{selectedDay?`${fmtDay(selectedDay)} expenses`:'Route breakdown (Month)'}</b><div className="flex items-center gap-2"><span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{formatINR(selectedTotal)}</span>{selectedDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedDay(null)}} className="text-[11px] font-medium text-slate-500 hover:text-indigo-600">Show all</button>}</div></div>{selectedNotes.length>0&&<p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{selectedNotes.join(' · ')}</p>}<div className="mt-2 space-y-2">{sums.map(({c,value},idx)=>{const pct=value/maxSum*100;return <div key={c.id}><div className="flex justify-between text-xs mb-1"><span>{c.shortLabel||c.label}</span><b>{formatINR(value)}</b></div><div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div className="animate-bar-right h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full" style={{width:`${pct}%`,animationDelay:`${idx*35}ms`}}/></div></div>})}{!sums.length&&<p className="text-xs text-slate-400">No route data</p>}</div></section>
+    </div>}
+   </section>
+
+   <section key={selectedWalletDay||'w-month'} className="animate-item-in panel">
+    <div className="flex items-center justify-between gap-2">
+     <b className="text-sm">{selectedWalletDay?`${fmtDay(selectedWalletDay)} wallet`:'Category breakdown'}</b>
+     {selectedWalletDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedWalletDay(null)}} className="text-[11px] font-medium text-slate-500 hover:text-cyan-500">Show all</button>}
+    </div>
+    <div className="mt-2 space-y-2">
+     {wCats.map((c,idx)=><div key={`${c.kind}-${c.cat}`}>
+      <div className="flex justify-between text-xs mb-1"><span>{c.cat} <span className="text-[10px] text-slate-400">({c.kind})</span></span><b>{formatINR(c.total)}</b></div>
+      <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div className={`animate-bar-right h-full rounded-full ${c.kind==='saving'?'bg-gradient-to-r from-emerald-500 to-teal-400':'bg-gradient-to-r from-rose-500 to-amber-400'}`} style={{width:`${(c.total/wCatMax)*100}%`,animationDelay:`${idx*35}ms`}}/></div>
+     </div>)}
+     {!wCats.length&&<p className="text-xs text-slate-400">No wallet category data</p>}
+    </div>
+    {wAccs.length>0&&<div className="mt-3 pt-2 border-t border-slate-100 dark:border-white/10 flex flex-wrap gap-1.5">
+     {wAccs.map(([acc,val])=><span key={acc} className="rounded-lg bg-slate-100 dark:bg-white/5 px-2 py-1 text-[11px] text-slate-600 dark:text-slate-300">{acc}: <b>{formatINR(val)}</b></span>)}
+    </div>}
+   </section>
+  </div>}
  </div>
 }
 

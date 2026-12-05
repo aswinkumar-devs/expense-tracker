@@ -237,14 +237,14 @@
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes tab-right {
-  0% { opacity: 0; filter: blur(8px); transform: translateX(34px) scale(0.95); }
-  60% { opacity: 1; filter: blur(1px); }
-  100% { opacity: 1; filter: blur(0px); transform: translateX(0) scale(1); }
+  0% { opacity: 0; transform: translateX(26px) scale(0.97); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 @keyframes tab-left {
-  0% { opacity: 0; filter: blur(8px); transform: translateX(-34px) scale(0.95); }
-  60% { opacity: 1; filter: blur(1px); }
-  100% { opacity: 1; filter: blur(0px); transform: translateX(0) scale(1); }
+  0% { opacity: 0; transform: translateX(-26px) scale(0.97); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 @keyframes insert-pop {
   0% { opacity: 0; transform: translateY(20px) scale(0.55); }
@@ -347,6 +347,24 @@
   stroke-dasharray: 600;
   stroke-dashoffset: 600;
   animation: line-draw 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.quote-spotlight {
+  background-image: var(--quote-bg-light);
+  background-size: 165% 165%;
+  animation: gradient-shift 14s ease infinite;
+}
+.dark .quote-spotlight {
+  background-image: var(--quote-bg-dark);
+  background-size: 165% 165%;
+}
+.quote-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 35%, rgba(255, 255, 255, 0.11) 50%, transparent 65%);
+  animation: shimmer-sweep 6.5s ease-in-out infinite;
+  pointer-events: none;
 }
 
 html { -webkit-tap-highlight-color: transparent; }
