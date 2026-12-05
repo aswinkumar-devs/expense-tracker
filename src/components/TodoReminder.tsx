@@ -403,7 +403,7 @@ export function TodoReminder({
                         {item.title}
                       </span>
                       {item.priority === 'high' && !item.done && (
-                        <span className="rounded bg-rose-100 dark:bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                        <span className="rounded bg-rose-100 dark:bg-red-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-red-400">
                           High
                         </span>
                       )}
@@ -414,7 +414,7 @@ export function TodoReminder({
                       )}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span className={`inline-flex items-center gap-1 ${isOverdue ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}`}>
+                      <span className={`inline-flex items-center gap-1 ${isOverdue ? 'text-rose-600 dark:text-red-400 font-semibold' : ''}`}>
                         <Clock size={11} /> {dayLabel} · {item.time}
                         {isOverdue ? ' (Due)' : ''}
                       </span>
@@ -432,7 +432,7 @@ export function TodoReminder({
                     <button
                       aria-label="Delete task"
                       onClick={() => removeTask(item.id)}
-                      className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded"
+                      className="p-1.5 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"
                     >
                       <Trash2 size={13} />
                     </button>

@@ -515,7 +515,7 @@ export function SalaryTracker({
         <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-indigo-500/20">
           <div className="px-2 py-3 text-center">
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">Expenses</span>
-            <strong className="mt-0.5 block text-base text-rose-600 dark:text-rose-400">
+            <strong className="mt-0.5 block text-base text-rose-600 dark:text-red-400">
               {formatINR(totalExpenses)}
             </strong>
           </div>
@@ -529,7 +529,7 @@ export function SalaryTracker({
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">Balance</span>
             <strong
               className={`mt-0.5 block text-base ${
-                cashInHand < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-950 dark:text-white'
+                cashInHand < 0 ? 'text-rose-600 dark:text-red-400' : 'text-slate-950 dark:text-white'
               }`}
             >
               {formatINR(cashInHand)}
@@ -539,7 +539,7 @@ export function SalaryTracker({
 
         {/* Stacked Allocation Bar */}
         <div className="h-2 bg-slate-100 dark:bg-slate-800/90 flex overflow-hidden">
-          <div className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-pink-500 transition-all duration-500" style={{ width: `${expensePct}%` }} title="Expenses" />
+          <div className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-pink-500 dark:from-red-500 dark:to-rose-500 transition-all duration-500" style={{ width: `${expensePct}%` }} title="Expenses" />
           <div className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style={{ width: `${savingPct}%` }} title="Savings" />
         </div>
 
@@ -625,7 +625,7 @@ export function SalaryTracker({
                   <Landmark size={11} />
                   <span>{acc}</span>
                 </div>
-                <b className={`block text-xs mt-0.5 tabular-nums ${net < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                <b className={`block text-xs mt-0.5 tabular-nums ${net < 0 ? 'text-rose-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'}`}>
                   {formatINR(net)}
                 </b>
                 <span className="block text-[10px] text-slate-400">Out {formatINR(s.outflow)}</span>
@@ -666,7 +666,7 @@ export function SalaryTracker({
       <div className="grid grid-cols-4 gap-1.5">
         <button
           onClick={() => openAdd('expense')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:border-rose-300 dark:hover:border-rose-500/40 transition"
+          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-red-400 hover:border-rose-300 dark:hover:border-red-400/40 transition"
         >
           <TrendingDown size={14} /> Expense
         </button>
@@ -720,7 +720,7 @@ export function SalaryTracker({
                     </div>
                     <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full">
                       <div
-                        className={`h-full rounded-full ${item.kind === 'saving' ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                        className={`h-full rounded-full ${item.kind === 'saving' ? 'bg-emerald-500' : 'bg-rose-500 dark:bg-red-500/90'}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -822,7 +822,7 @@ export function SalaryTracker({
             {filteredEntries.length} {filteredEntries.length === 1 ? 'record' : 'records'}
             {filteredEntries.length > 0 && (
               <span className="ml-1.5 font-normal text-slate-500 dark:text-slate-400">
-                · Net <b className={filteredTotal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}>{formatINR(filteredTotal)}</b>
+                · Net <b className={filteredTotal < 0 ? 'text-rose-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>{formatINR(filteredTotal)}</b>
               </span>
             )}
           </span>
@@ -841,7 +841,7 @@ export function SalaryTracker({
               </button>
             )}
             {monthData.entries.length > 0 && (
-              <button onClick={clearMonthEntries} className="font-medium text-rose-500 hover:text-rose-600">
+              <button onClick={clearMonthEntries} className="font-medium text-rose-500 dark:text-red-400 hover:text-rose-600">
                 Clear all
               </button>
             )}
@@ -873,7 +873,7 @@ export function SalaryTracker({
                             <span
                               className={`inline-block w-2 h-2 rounded-full shrink-0 ${
                                 e.kind === 'expense'
-                                  ? 'bg-rose-500'
+                                  ? 'bg-rose-500 dark:bg-red-500/90'
                                   : e.kind === 'saving'
                                   ? 'bg-emerald-500'
                                   : e.kind === 'transfer'
@@ -896,7 +896,7 @@ export function SalaryTracker({
                           <b
                             className={`tabular-nums ${
                               e.kind === 'expense'
-                                ? 'text-rose-600 dark:text-rose-400'
+                                ? 'text-rose-600 dark:text-red-400'
                                 : e.kind === 'saving'
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : e.kind === 'transfer'
@@ -917,7 +917,7 @@ export function SalaryTracker({
                           <button
                             aria-label="Delete entry"
                             onClick={() => removeEntry(e.id)}
-                            className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded"
+                            className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"
                           >
                             <Trash2 size={13} />
                           </button>
