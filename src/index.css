@@ -237,12 +237,14 @@
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes tab-right {
-  from { opacity: 0; transform: translateX(46px) scale(0.96); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  0% { opacity: 0; filter: blur(8px); transform: translateX(34px) scale(0.95); }
+  60% { opacity: 1; filter: blur(1px); }
+  100% { opacity: 1; filter: blur(0px); transform: translateX(0) scale(1); }
 }
 @keyframes tab-left {
-  from { opacity: 0; transform: translateX(-46px) scale(0.96); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  0% { opacity: 0; filter: blur(8px); transform: translateX(-34px) scale(0.95); }
+  60% { opacity: 1; filter: blur(1px); }
+  100% { opacity: 1; filter: blur(0px); transform: translateX(0) scale(1); }
 }
 @keyframes insert-pop {
   0% { opacity: 0; transform: translateY(20px) scale(0.55); }
@@ -273,10 +275,10 @@
   z-index: 9999;
 }
 .animate-tab-right {
-  animation: tab-right 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: tab-right 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .animate-tab-left {
-  animation: tab-left 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: tab-left 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .animate-insert-pop {
   animation: insert-pop 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;

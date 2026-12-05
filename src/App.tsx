@@ -73,6 +73,7 @@ function Tracker(){
     const nextIdx=TAB_ORDER.indexOf(next);
     setTabDir(nextIdx>=curIdx?'right':'left');
     setTab(next);
+    window.scrollTo({top:0});
   }
   function triggerBurst(label:string,sub?:string){
     const key=Date.now()+Math.random();
@@ -394,6 +395,7 @@ function Tracker(){
       </div>
     </div>}
 
+    <div className="overflow-x-hidden">
     {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
       {month.monthKey!==currentMonthKey()&&<div className="flex justify-end px-1 text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="font-medium text-indigo-600 dark:text-indigo-400">Back to today</button></div>}
       <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card overflow-hidden rounded-2xl border ${budgetPct>=100?'border-rose-300/80 bg-gradient-to-br from-rose-50 to-white shadow-sm dark:border-rose-500/35 dark:from-rose-950/45 dark:to-[#0a0a0c]':budgetPct>=80?'border-amber-300/80 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:border-amber-500/35 dark:from-amber-950/35 dark:to-[#0a0a0c]':'border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]'}`}>
@@ -461,8 +463,12 @@ function Tracker(){
       <button onClick={()=>importJSON(setStore,notify)} className="settings-btn"><Upload size={16}/>Import JSON (merge)</button>
       <ColumnSettings store={store} setStore={setStore} notify={notify}/>
     </main>}
+    </div>
 
-    <nav className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/80 dark:bg-black/85 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex"><TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>switchTab('history')}/></nav>
+    <nav style={{transform:'translate3d(0,0,0)'}} className="safe-bottom fixed bottom-0 inset-x-0 z-40 h-14 bg-white/85 dark:bg-black/90 backdrop-blur-xl border-t border-indigo-100/80 dark:border-white/10 shadow-[0_-2px_12px_rgba(79,70,229,0.05)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.75)] flex">
+      {['home','salary','stats','history'].includes(tab)&&<span style={{transform:`translateX(${['home','salary','stats','history'].indexOf(tab)*100}%)`}} className="pointer-events-none absolute top-0 left-0 w-1/4 flex justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"><span className="w-10 h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.7)]"/></span>}
+      <TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/><TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/><TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/><TabButton icon={<History size={19}/>} label="History" active={tab==='history'} onClick={()=>switchTab('history')}/>
+    </nav>
     {tab==='home'&&<button onClick={()=>openSheet()} className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 active:scale-90 text-white shadow-lg shadow-cyan-500/30 flex items-center justify-center transition-all duration-200" aria-label="Add entry"><Plus size={24} className="transition-transform duration-200 group-hover:rotate-90"/></button>}
 
     {sheet&&<div className="fixed inset-0 z-50"><button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close entry sheet" onClick={closeSheet}/><div style={{bottom:kbInset.bottom,maxHeight:kbInset.maxH?`${kbInset.maxH}px`:'92dvh'}} className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl">
@@ -526,7 +532,7 @@ function Tracker(){
   </div>
 }
 
-function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button onClick={onClick} className={`relative flex-1 flex flex-col items-center justify-center text-[11px] active:scale-95 transition-all duration-200 ${active?'text-indigo-600 dark:text-cyan-400 font-semibold':'text-slate-500 dark:text-slate-400'}`}>{active&&<span className="animate-pop-in absolute top-0 w-7 h-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400"/>}<span className={`transition-transform duration-200 ${active?'-translate-y-0.5 scale-110':''}`}>{icon}</span><span>{label}</span></button>}
+function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button onClick={onClick} className={`relative flex-1 flex flex-col items-center justify-center text-[11px] active:scale-95 transition-all duration-200 ${active?'text-indigo-600 dark:text-cyan-400 font-semibold':'text-slate-500 dark:text-slate-400'}`}><span className={`transition-transform duration-300 ${active?'-translate-y-0.5 scale-110':''}`}>{icon}</span><span>{label}</span></button>}
 
 function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDeleteRow,onExportCSV}:{store:Store;month:ReturnType<typeof getActiveMonth>;onSelectMonth:(key:string)=>void;onDeleteMonth:(key:string)=>void;onEditRow:(row:ExpenseRow)=>void;onDeleteRow:(row:ExpenseRow)=>void;onExportCSV:()=>void}){
  const [expandedDate,setExpandedDate]=useState<string|null>(null);
