@@ -444,7 +444,7 @@ export function WalletEntrySheet({
                   handleSubmit();
                 }
               }}
-              placeholder="Note / details (optional)"
+              placeholder="Reason / note (e.g. Swiggy, Rent, Electricity…)"
               className="input-base text-base sm:text-sm py-1.5"
             />
             {kind !== 'transfer' && (

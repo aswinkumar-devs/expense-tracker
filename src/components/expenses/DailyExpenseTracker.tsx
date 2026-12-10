@@ -243,7 +243,7 @@ export function DailyExpenseTracker({
   }
 
   const PAGE_SIZE = 5;
-  const isDateGrouped = sortBy === 'date_desc' || sortBy === 'date_asc';
+  const isDateGrouped = !hasActiveFilters && (sortBy === 'date_desc' || sortBy === 'date_asc');
   const totalListItems = isDateGrouped ? dayGroups.length : filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalListItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -257,24 +257,24 @@ export function DailyExpenseTracker({
 
   return (
     <div className="space-y-3">
-      {/* 1. Glassy Ocean Gradient Hero Card */}
+      {/* 1. Calendar-Matched Cool Blue Glassy Hero Card */}
       <section
         key={flashKey}
-        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] ${
+        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/40 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] ${
           budgetPct >= 100
-            ? 'bg-gradient-to-br from-rose-700/85 via-rose-600/80 to-red-500/80 shadow-rose-500/35'
+            ? 'bg-gradient-to-br from-rose-600/85 via-rose-500/80 to-red-400/80 shadow-rose-500/35'
             : budgetPct >= 80
-            ? 'bg-gradient-to-br from-amber-600/85 via-orange-500/80 to-amber-500/80 shadow-amber-500/35'
-            : 'bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80'
+            ? 'bg-gradient-to-br from-amber-500/85 via-orange-400/80 to-amber-400/80 shadow-amber-500/35'
+            : 'bg-gradient-to-br from-blue-700/85 via-blue-600/80 to-sky-500/80 dark:border-blue-300/30 dark:from-blue-700/85 dark:via-blue-600/80 dark:to-sky-500/80'
         }`}
       >
-        <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15" />
-        <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20" />
+        <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/25" />
+        <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-cyan-100/25" />
 
-        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3">
+        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3 [text-shadow:0_1px_2px_rgba(8,47,73,0.2)]">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <span className="block text-[11px] font-medium text-blue-100">
+              <span className="block text-[11px] font-medium text-white/90">
                 {formatMonthLabel(month.monthKey)} · Total expenses
               </span>
               <strong className="mt-0.5 block text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-white">
@@ -335,18 +335,18 @@ export function DailyExpenseTracker({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <span className="block text-[10px] text-white/80">Today</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(animToday)}</b>
+              <span className="block text-[10px] font-medium text-cyan-100/90">Today</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-amber-200">{formatINR(animToday)}</b>
             </div>
             <div>
-              <span className="block text-[10px] text-white/80">Left</span>
-              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-emerald-200'}`}>
+              <span className="block text-[10px] font-medium text-cyan-100/90">Left</span>
+              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-lime-200'}`}>
                 {formatINR(animLeft)}
               </b>
             </div>
             <div>
-              <span className="block text-[10px] text-white/80">Avg / day</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(avg)}</b>
+              <span className="block text-[10px] font-medium text-cyan-100/90">Avg / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-cyan-100">{formatINR(avg)}</b>
             </div>
           </div>
 
@@ -363,8 +363,8 @@ export function DailyExpenseTracker({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-blue-50">
-            <span className="truncate">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <span className={`truncate ${left < 0 ? 'text-rose-200' : 'text-lime-200'}`}>
               {isCurrentMonth && month.budget > 0
                 ? left >= 0
                   ? `Safe ${formatINR(safeDaily)}/day`
@@ -373,7 +373,7 @@ export function DailyExpenseTracker({
                 ? `Proj ${formatINR(projection)}`
                 : `${Math.round(budgetPct)}% of budget`}
             </span>
-            <span className="shrink-0 text-white/80">
+            <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] text-white">
               {rows.length} {rows.length === 1 ? 'entry' : 'entries'}
             </span>
           </div>
@@ -640,10 +640,13 @@ export function DailyExpenseTracker({
               ...new Set(
                 entries.map((r) => {
                   const col = visibleColumns.find((c) => c.id === r.columnId);
-                  return col?.shortLabel || col?.label || 'Other';
+                  const base = col?.shortLabel || col?.label || 'Other';
+                  const isOther = base.toLowerCase() === 'others' || base.toLowerCase() === 'other';
+                  return isOther && r.note?.trim() ? `${base} (${r.note.trim()})` : base;
                 })
               ),
             ];
+            const dayNotes = [...new Set(entries.map((r) => r.note?.trim()).filter(Boolean))];
             return (
               <section
                 key={date}
@@ -666,8 +669,15 @@ export function DailyExpenseTracker({
                     <span className="block truncate text-xs font-medium text-slate-800 dark:text-slate-100">
                       {summaryRoutes.join(' · ')}
                     </span>
-                    <span className="mt-0.5 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                      {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      <span className="shrink-0">
+                        {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                      {dayNotes.length > 0 && (
+                        <span className="truncate text-sky-700 dark:text-sky-300">
+                          · {dayNotes.join(' · ')}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -699,9 +709,14 @@ export function DailyExpenseTracker({
                             <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                               {col?.label || 'Other'}
                             </span>
-                            {(r.note || r.time) && (
+                            {r.time && (
                               <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
-                                {[r.time, r.note].filter(Boolean).join(' · ')}
+                                {r.time}
+                              </span>
+                            )}
+                            {r.note && (
+                              <span className="mt-0.5 block text-[11px] font-medium text-sky-700 dark:text-sky-300 break-words">
+                                Note: {r.note}
                               </span>
                             )}
                           </button>
@@ -764,8 +779,13 @@ export function DailyExpenseTracker({
                   </span>
                   <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
                     {formatDateShort(r.date)}
-                    {r.note ? ` · ${r.note}` : ''}
+                    {r.time ? ` · ${r.time}` : ''}
                   </span>
+                  {r.note && (
+                    <span className="mt-0.5 block text-[11px] font-medium text-sky-700 dark:text-sky-300 break-words">
+                      Note: {r.note}
+                    </span>
+                  )}
                 </button>
                 <b className="text-sm tabular-nums shrink-0 text-slate-900 dark:text-white">
                   {formatINR(r.amount)}

@@ -23,7 +23,7 @@ import {
 import type { ColumnDef, ExpenseRow, MonthData } from '../lib/types';
 import { formatDateShort, formatINR, MONTH_NAMES, shiftMonth, todayISO, uid } from '../lib/utils';
 
-type EventTag = 'event' | 'birthday' | 'bill' | 'work';
+type EventTag = 'event' | 'note' | 'birthday' | 'bill' | 'work';
 
 export type CalendarEvent = {
   id: string;
@@ -60,6 +60,10 @@ const EVENT_TAG_META: Record<EventTag, { label: string; badge: string }> = {
   event: {
     label: 'Event',
     badge: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300',
+  },
+  note: {
+    label: 'Note',
+    badge: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
   },
   birthday: {
     label: 'Birthday',
@@ -348,6 +352,7 @@ export function HomeCalendarModal({
     : '';
 
   const totalCombinedSpend = dayExpenseTotal + dayWalletOut;
+  const isFutureDate = Boolean(selectedDate && selectedDate > today);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -682,39 +687,53 @@ export function HomeCalendarModal({
                       )}
                     </div>
                     <p className="text-[11px] text-blue-100">
-                      {totalCombinedSpend > 0
+                      {isFutureDate
+                        ? 'Future date · Notes & reminders only'
+                        : totalCombinedSpend > 0
                         ? `Combined day spend: ${formatINR(totalCombinedSpend)}`
                         : 'No spending recorded on this date'}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setAddingEvent((v) => !v)}
+                    onClick={() => {
+                      if (isFutureDate) setEventTag('note');
+                      setAddingEvent((v) => !v);
+                    }}
                     className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-white text-blue-600 px-2.5 py-1.5 text-[11px] font-bold shadow-sm active:scale-95 transition"
                   >
-                    <Plus size={12} /> Event
+                    <Plus size={12} /> {isFutureDate ? 'Note' : 'Event'}
                   </button>
                 </div>
 
-                {/* 3 Summary Stats */}
-                <div className="relative z-10 grid grid-cols-3 gap-1.5 pt-2 border-t border-white/15 text-center text-[11px]">
-                  <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
-                    <span className="block text-[10px] text-blue-100">Daily Exp</span>
-                    <b className="text-xs text-white tabular-nums">{formatINR(dayExpenseTotal)}</b>
+                {/* Summary Stats */}
+                {isFutureDate ? (
+                  <div className="relative z-10 flex items-center justify-between gap-2 pt-2 border-t border-white/15 text-[11px]">
+                    <span className="text-blue-100">Only notes &amp; reminders can be added for future dates</span>
+                    <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 font-bold text-amber-300 tabular-nums">
+                      {dayEvents.length + dayTodos.length} planned
+                    </span>
                   </div>
-                  <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
-                    <span className="block text-[10px] text-blue-100">Wallet Out</span>
-                    <b className="text-xs text-white tabular-nums">{formatINR(dayWalletOut)}</b>
+                ) : (
+                  <div className="relative z-10 grid grid-cols-3 gap-1.5 pt-2 border-t border-white/15 text-center text-[11px]">
+                    <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
+                      <span className="block text-[10px] text-blue-100">Daily Exp</span>
+                      <b className="text-xs text-white tabular-nums">{formatINR(dayExpenseTotal)}</b>
+                    </div>
+                    <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
+                      <span className="block text-[10px] text-blue-100">Wallet Out</span>
+                      <b className="text-xs text-white tabular-nums">{formatINR(dayWalletOut)}</b>
+                    </div>
+                    <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
+                      <span className="block text-[10px] text-blue-100">Events &amp; Tasks</span>
+                      <b className="text-xs text-amber-300 tabular-nums">
+                        {dayEvents.length + dayTodos.length}
+                      </b>
+                    </div>
                   </div>
-                  <div className="rounded-xl bg-white/15 backdrop-blur-sm px-2 py-1.5">
-                    <span className="block text-[10px] text-blue-100">Events &amp; Tasks</span>
-                    <b className="text-xs text-amber-300 tabular-nums">
-                      {dayEvents.length + dayTodos.length}
-                    </b>
-                  </div>
-                </div>
+                )}
 
-                {/* Inline Add Calendar Event Form */}
+                {/* Inline Add Calendar Event / Note Form */}
                 {addingEvent && (
                   <form
                     onSubmit={handleAddEvent}
@@ -725,7 +744,7 @@ export function HomeCalendarModal({
                         autoFocus
                         value={eventTitle}
                         onChange={(e) => setEventTitle(e.target.value)}
-                        placeholder="Event title (e.g. Trip, Bill due)…"
+                        placeholder={isFutureDate ? 'Write a note or reminder…' : 'Event title (e.g. Trip, Bill due)…'}
                         className="input-base py-1.5 text-base sm:text-xs"
                       />
                       <input
@@ -837,154 +856,158 @@ export function HomeCalendarModal({
                 )}
               </section>
 
-              {/* Daily Expenses for Day */}
-              <section className="panel space-y-2">
-                <div className="flex items-center justify-between">
-                  <b className="text-xs flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
-                    <Receipt size={13} className="text-blue-600 dark:text-sky-400" />
-                    Daily Expenses ({dayExpenses.length})
-                  </b>
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onLogExpenseForDate(selectedDate);
-                      }}
-                      className="font-semibold text-emerald-600 dark:text-emerald-400"
-                    >
-                      + Log
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onNavigate('expenses');
-                      }}
-                      className="font-semibold text-blue-600 dark:text-sky-400"
-                    >
-                      Open →
-                    </button>
-                  </div>
-                </div>
-                {dayExpenses.length === 0 ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-blue-100/80 dark:border-white/10">
-                    No daily expenses logged on {formatDateShort(selectedDate)}.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-blue-100/80 dark:divide-white/10 pt-1 border-t border-blue-100/80 dark:border-white/10">
-                    {dayExpenses.map((r) => {
-                      const col = columns.find((c) => c.id === r.columnId);
-                      return (
-                        <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
-                          <div className="min-w-0 flex-1 flex items-center gap-2">
-                            <Route size={12} className="text-blue-600 dark:text-sky-400 shrink-0" />
-                            <div className="min-w-0">
-                              <span className="block truncate font-medium text-slate-800 dark:text-slate-100">
-                                {col?.shortLabel || col?.label || 'Other'}
-                              </span>
-                              {(r.time || r.note) && (
-                                <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                                  {[r.time, r.note].filter(Boolean).join(' · ')}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <b className="tabular-nums text-slate-900 dark:text-white shrink-0">
-                            {formatINR(r.amount)}
-                          </b>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              {/* Wallet Activity for Day */}
-              <section className="panel space-y-2">
-                <div className="flex items-center justify-between">
-                  <b className="text-xs flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
-                    <Wallet size={13} className="text-blue-600 dark:text-sky-400" />
-                    Wallet Activity ({dayWallet.length})
-                  </b>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onNavigate('salary');
-                    }}
-                    className="text-[11px] font-semibold text-blue-600 dark:text-sky-400"
-                  >
-                    Open →
-                  </button>
-                </div>
-                {dayWallet.length === 0 ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-blue-100/80 dark:border-white/10">
-                    No wallet transactions on {formatDateShort(selectedDate)}.
-                  </p>
-                ) : (
-                  <>
-                    <div className="divide-y divide-blue-100/80 dark:divide-white/10 pt-1 border-t border-blue-100/80 dark:border-white/10">
-                      {dayWallet.map((w) => {
-                        const Icon =
-                          w.kind === 'expense'
-                            ? TrendingDown
-                            : w.kind === 'saving'
-                            ? PiggyBank
-                            : w.kind === 'income'
-                            ? TrendingUp
-                            : ArrowLeftRight;
-                        const colorClass =
-                          w.kind === 'expense'
-                            ? 'text-rose-600 dark:text-red-400'
-                            : w.kind === 'saving'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : w.kind === 'income'
-                            ? 'text-blue-600 dark:text-sky-400'
-                            : 'text-amber-600 dark:text-amber-400';
-                        const sign = w.kind === 'expense' ? '-' : w.kind === 'income' ? '+' : '';
-                        return (
-                          <div key={w.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
-                            <div className="min-w-0 flex-1 flex items-center gap-2">
-                              <Icon size={12} className={`${colorClass} shrink-0`} />
-                              <div className="min-w-0">
-                                <span className="flex items-center gap-1 truncate font-medium text-slate-800 dark:text-slate-100">
-                                  <span className="truncate">
-                                    {w.kind === 'transfer' ? `${w.account} → ${w.toAccount}` : w.category}
-                                  </span>
-                                  {w.recurring && <Repeat size={10} className="text-blue-500 shrink-0" />}
-                                </span>
-                                <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                                  {w.kind !== 'transfer' ? w.account : 'Transfer'}
-                                  {w.note ? ` · ${w.note}` : ''}
-                                </span>
-                              </div>
-                            </div>
-                            <b className={`tabular-nums shrink-0 ${colorClass}`}>
-                              {sign}
-                              {formatINR(w.amount)}
-                            </b>
-                          </div>
-                        );
-                      })}
+              {!isFutureDate && (
+                <>
+                  {/* Daily Expenses for Day */}
+                  <section className="panel space-y-2">
+                    <div className="flex items-center justify-between">
+                      <b className="text-xs flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+                        <Receipt size={13} className="text-blue-600 dark:text-sky-400" />
+                        Daily Expenses ({dayExpenses.length})
+                      </b>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onLogExpenseForDate(selectedDate);
+                          }}
+                          className="font-semibold text-emerald-600 dark:text-emerald-400"
+                        >
+                          + Log
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onNavigate('expenses');
+                          }}
+                          className="font-semibold text-blue-600 dark:text-sky-400"
+                        >
+                          Open →
+                        </button>
+                      </div>
                     </div>
-                    {(dayWalletSaved > 0 || dayWalletIn > 0) && (
-                      <div className="flex items-center justify-end gap-3 pt-1 border-t border-blue-100/80 dark:border-white/10 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                        {dayWalletIn > 0 && (
-                          <span>
-                            In <b className="text-blue-600 dark:text-sky-400">+{formatINR(dayWalletIn)}</b>
-                          </span>
-                        )}
-                        {dayWalletSaved > 0 && (
-                          <span>
-                            Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(dayWalletSaved)}</b>
-                          </span>
-                        )}
+                    {dayExpenses.length === 0 ? (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-blue-100/80 dark:border-white/10">
+                        No daily expenses logged on {formatDateShort(selectedDate)}.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-blue-100/80 dark:divide-white/10 pt-1 border-t border-blue-100/80 dark:border-white/10">
+                        {dayExpenses.map((r) => {
+                          const col = columns.find((c) => c.id === r.columnId);
+                          return (
+                            <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                              <div className="min-w-0 flex-1 flex items-center gap-2">
+                                <Route size={12} className="text-blue-600 dark:text-sky-400 shrink-0" />
+                                <div className="min-w-0">
+                                  <span className="block truncate font-medium text-slate-800 dark:text-slate-100">
+                                    {col?.shortLabel || col?.label || 'Other'}
+                                  </span>
+                                  {(r.time || r.note) && (
+                                    <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                                      {[r.time, r.note].filter(Boolean).join(' · ')}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <b className="tabular-nums text-slate-900 dark:text-white shrink-0">
+                                {formatINR(r.amount)}
+                              </b>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
-                  </>
-                )}
-              </section>
+                  </section>
+
+                  {/* Wallet Activity for Day */}
+                  <section className="panel space-y-2">
+                    <div className="flex items-center justify-between">
+                      <b className="text-xs flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+                        <Wallet size={13} className="text-blue-600 dark:text-sky-400" />
+                        Wallet Activity ({dayWallet.length})
+                      </b>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onNavigate('salary');
+                        }}
+                        className="text-[11px] font-semibold text-blue-600 dark:text-sky-400"
+                      >
+                        Open →
+                      </button>
+                    </div>
+                    {dayWallet.length === 0 ? (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-blue-100/80 dark:border-white/10">
+                        No wallet transactions on {formatDateShort(selectedDate)}.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="divide-y divide-blue-100/80 dark:divide-white/10 pt-1 border-t border-blue-100/80 dark:border-white/10">
+                          {dayWallet.map((w) => {
+                            const Icon =
+                              w.kind === 'expense'
+                                ? TrendingDown
+                                : w.kind === 'saving'
+                                ? PiggyBank
+                                : w.kind === 'income'
+                                ? TrendingUp
+                                : ArrowLeftRight;
+                            const colorClass =
+                              w.kind === 'expense'
+                                ? 'text-rose-600 dark:text-red-400'
+                                : w.kind === 'saving'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : w.kind === 'income'
+                                ? 'text-blue-600 dark:text-sky-400'
+                                : 'text-amber-600 dark:text-amber-400';
+                            const sign = w.kind === 'expense' ? '-' : w.kind === 'income' ? '+' : '';
+                            return (
+                              <div key={w.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                                <div className="min-w-0 flex-1 flex items-center gap-2">
+                                  <Icon size={12} className={`${colorClass} shrink-0`} />
+                                  <div className="min-w-0">
+                                    <span className="flex items-center gap-1 truncate font-medium text-slate-800 dark:text-slate-100">
+                                      <span className="truncate">
+                                        {w.kind === 'transfer' ? `${w.account} → ${w.toAccount}` : w.category}
+                                      </span>
+                                      {w.recurring && <Repeat size={10} className="text-blue-500 shrink-0" />}
+                                    </span>
+                                    <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                                      {w.kind !== 'transfer' ? w.account : 'Transfer'}
+                                      {w.note ? ` · ${w.note}` : ''}
+                                    </span>
+                                  </div>
+                                </div>
+                                <b className={`tabular-nums shrink-0 ${colorClass}`}>
+                                  {sign}
+                                  {formatINR(w.amount)}
+                                </b>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {(dayWalletSaved > 0 || dayWalletIn > 0) && (
+                          <div className="flex items-center justify-end gap-3 pt-1 border-t border-blue-100/80 dark:border-white/10 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                            {dayWalletIn > 0 && (
+                              <span>
+                                In <b className="text-blue-600 dark:text-sky-400">+{formatINR(dayWalletIn)}</b>
+                              </span>
+                            )}
+                            {dayWalletSaved > 0 && (
+                              <span>
+                                Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(dayWalletSaved)}</b>
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </section>
+                </>
+              )}
             </div>
           )}
         </div>

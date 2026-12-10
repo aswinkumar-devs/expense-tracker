@@ -674,7 +674,7 @@ export function SalaryTracker({
   }
 
   const PAGE_SIZE = 5;
-  const isDateGrouped = sortBy === 'date_desc' || sortBy === 'date_asc';
+  const isDateGrouped = !hasActiveFilters && (sortBy === 'date_desc' || sortBy === 'date_asc');
   const totalListItems = isDateGrouped ? groupedByDate.length : filteredEntries.length;
   const totalPages = Math.max(1, Math.ceil(totalListItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -688,13 +688,13 @@ export function SalaryTracker({
 
   return (
     <div className="space-y-3">
-      {/* 1. Glassy Ocean Gradient Hero Card */}
+      {/* 1. Vibrant Cobalt-Periwinkle Hero Card */}
       <section
         key={flashKey}
-        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] ${
+        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/40 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(79,70,229,0.4),inset_0_1px_0_rgba(255,255,255,0.45)] ${
           cashInHand < 0
-            ? 'bg-gradient-to-br from-rose-700/85 via-rose-600/80 to-red-500/80 shadow-rose-500/35'
-            : 'bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80'
+            ? 'bg-gradient-to-br from-rose-600/85 via-rose-500/80 to-red-400/80 shadow-rose-500/35'
+            : 'bg-gradient-to-br from-indigo-500/90 via-blue-500/85 to-sky-400/85 dark:border-indigo-300/35 dark:from-indigo-600/90 dark:via-blue-600/85 dark:to-sky-500/80'
         }`}
       >
         <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15" />
@@ -765,16 +765,16 @@ export function SalaryTracker({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <span className="block text-[10px] text-white/80">Spent</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-200">{formatINR(animExpenses)}</b>
+              <span className="block text-[10px] font-medium text-indigo-100/85">Spent</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-300">{formatINR(animExpenses)}</b>
             </div>
             <div>
-              <span className="block text-[10px] text-white/80">Saved</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-200">{formatINR(animSavings)}</b>
+              <span className="block text-[10px] font-medium text-indigo-100/85">Saved</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(animSavings)}</b>
             </div>
             <div>
-              <span className="block text-[10px] text-white/80">Safe / day</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">
+              <span className="block text-[10px] font-medium text-indigo-100/85">Safe / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-cyan-200">
                 {isCurrentMonth && totalIncome > 0 ? formatINR(safeDaily) : formatINR(totalIncome)}
               </b>
             </div>
@@ -834,15 +834,15 @@ export function SalaryTracker({
                     setGoalInput(String(goal || ''));
                     setEditingGoal(true);
                   }}
-                  className="inline-flex items-center gap-1 font-medium text-white/95 hover:text-white transition"
+                  className="inline-flex items-center gap-1 font-semibold text-amber-200 hover:text-white transition"
                 >
-                  <Target size={11} className="text-emerald-200" />
+                  <Target size={11} className="text-amber-300" />
                   <span>
                     {goal > 0 ? `Goal ${formatINR(goal)} (${goalPct}%)` : 'Set savings goal'}
                   </span>
                   <Pencil size={10} />
                 </button>
-                <span className="truncate text-white/80">
+                <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
                   {monthData.entries.length} {monthData.entries.length === 1 ? 'entry' : 'entries'}
                 </span>
               </>
@@ -1178,6 +1178,7 @@ export function SalaryTracker({
           {visibleDayGroups.map(([date, dayItems], idx) => {
             const isOpen = openDay === date;
             const summaryCats = [...new Set(dayItems.map((e) => (e.kind === 'transfer' ? `${e.account}→${e.toAccount}` : e.category)))];
+            const dayNotes = [...new Set(dayItems.map((e) => e.note?.trim()).filter(Boolean))];
             const net = dayNetDisplay(dayItems);
             const hasRecurring = dayItems.some((e) => e.recurring);
             return (
@@ -1202,13 +1203,18 @@ export function SalaryTracker({
                     <span className="block truncate text-xs font-medium text-slate-800 dark:text-slate-100">
                       {summaryCats.join(' · ')}
                     </span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                      <span>
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      <span className="shrink-0">
                         {dayItems.length} {dayItems.length === 1 ? 'entry' : 'entries'}
                       </span>
                       {hasRecurring && (
-                        <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-sky-400">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-blue-600 dark:text-sky-400">
                           · <Repeat size={10} />
+                        </span>
+                      )}
+                      {dayNotes.length > 0 && (
+                        <span className="truncate text-indigo-700 dark:text-sky-300">
+                          · {dayNotes.join(' · ')}
                         </span>
                       )}
                     </span>
@@ -1247,8 +1253,13 @@ export function SalaryTracker({
                             </span>
                             <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
                               {e.kind !== 'transfer' ? e.account || 'Bank / UPI' : 'Transfer'}
-                              {e.note ? ` · ${e.note}` : ''}
                             </span>
+                            {e.note && (
+                              <span className="mt-0.5 block text-[11px] font-medium text-indigo-700 dark:text-sky-300 break-words">
+                                {e.kind === 'expense' ? 'Reason: ' : 'Note: '}
+                                {e.note}
+                              </span>
+                            )}
                           </button>
                           <b className={`ml-1 text-sm tabular-nums shrink-0 ${meta.textClass}`}>
                             {meta.sign}
@@ -1309,8 +1320,13 @@ export function SalaryTracker({
                   </span>
                   <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
                     {shortDayLabel(e.date)} · {e.kind !== 'transfer' ? e.account : 'Transfer'}
-                    {e.note ? ` · ${e.note}` : ''}
                   </span>
+                  {e.note && (
+                    <span className="mt-0.5 block text-[11px] font-medium text-indigo-700 dark:text-sky-300 break-words">
+                      {e.kind === 'expense' ? 'Reason: ' : 'Note: '}
+                      {e.note}
+                    </span>
+                  )}
                 </button>
                 <b className={`text-sm tabular-nums shrink-0 ${meta.textClass}`}>
                   {meta.sign}

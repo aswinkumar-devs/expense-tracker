@@ -202,7 +202,7 @@ export function ExpenseReport({
   const maxDayVal = Math.max(...recentDays.map((d) => d[1]), 1);
 
   return (
-    <section className="panel !p-0 overflow-hidden">
+    <section className="relative overflow-hidden rounded-3xl border border-cyan-200/80 dark:border-cyan-400/20 bg-gradient-to-br from-cyan-50/90 via-sky-50/85 to-white/95 dark:from-slate-900/90 dark:via-[#082f49]/80 dark:to-slate-900/90 backdrop-blur-xl shadow-[0_14px_34px_-10px_rgba(6,182,212,0.2),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_14px_34px_-10px_rgba(0,0,0,0.65)]">
       {/* Report Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-blue-100/80 dark:border-white/10">
         <div>

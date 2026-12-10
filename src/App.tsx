@@ -519,7 +519,7 @@ function Tracker(){
     </div>}
 
     <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'overflow-x-hidden'}>
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-2.5 pb-[calc(104px+env(safe-area-inset-bottom))] flex flex-col gap-2.5`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-2 pb-[calc(98px+env(safe-area-inset-bottom))] flex flex-col gap-2`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -876,14 +876,14 @@ function HomeDashboard({
     {month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={onBackToday} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}
 
     {/* Whole Snapshot Hero Card */}
-    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80`}>
-      <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15"/>
-      <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20"/>
-      <div className="relative z-10 px-4 pt-2.5 pb-2.5 space-y-1.5">
+    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} shrink-0 hero-card relative overflow-hidden rounded-[24px] border border-white/40 bg-gradient-to-br from-blue-500/90 via-sky-500/85 to-cyan-400/85 backdrop-blur-xl text-white shadow-[0_16px_38px_-8px_rgba(14,165,233,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] dark:border-cyan-300/35 dark:from-blue-600/90 dark:via-sky-500/85 dark:to-cyan-500/80`}>
+      <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/20"/>
+      <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-cyan-200/25"/>
+      <div className="relative z-10 px-4 pt-3.5 pb-3.5 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-blue-100">{formatMonthLabel(month.monthKey)} · Total spend</span>
-            <strong className="mt-0.5 block text-[26px] font-extrabold leading-tight tracking-tight tabular-nums text-white">{formatINR(total)}</strong>
+            <span className="block text-[11px] font-medium text-cyan-50/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
+            <strong className="mt-0.5 block text-[30px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
           </div>
           <button
             type="button"
@@ -901,27 +901,27 @@ function HomeDashboard({
 
         <div className="grid grid-cols-3 gap-2 pt-0.5">
           <div>
-            <span className="block text-[10px] text-blue-100/85">Today</span>
-            <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(todayTotal)}</b>
+            <span className="block text-[10px] font-medium text-cyan-100/90">Today</span>
+            <b className="text-xs sm:text-sm font-bold tabular-nums text-amber-200">{formatINR(todayTotal)}</b>
           </div>
           <div>
-            <span className="block text-[10px] text-blue-100/85">Wallet Bal</span>
-            <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-200':'text-white'}`}>{formatINR(walletBalance)}</b>
+            <span className="block text-[10px] font-medium text-cyan-100/90">Wallet Bal</span>
+            <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-200':'text-cyan-100'}`}>{formatINR(walletBalance)}</b>
           </div>
           <div>
-            <span className="block text-[10px] text-blue-100/85">Saved</span>
+            <span className="block text-[10px] font-medium text-cyan-100/90">Saved</span>
             <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-200">{formatINR(wallet.savings)}</b>
           </div>
         </div>
 
-        <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
+        <div className="h-1.5 rounded-full bg-white/25 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-blue-50">
-          <span className="inline-flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-300':'bg-emerald-300'}`}/>
+        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+          <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-200':'text-lime-200'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-300 shadow-[0_0_8px_#fda4af]':'bg-lime-300 shadow-[0_0_8px_#bef264]'}`}/>
             {left<0?`Over budget ${formatINR(Math.abs(left))}`:`Budget left ${formatINR(left)}`}
           </span>
-          <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
+          <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/25 hover:bg-white/35 backdrop-blur-md border border-white/35 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
             <Plus size={12}/> Quick log
           </button>
         </div>
@@ -930,7 +930,7 @@ function HomeDashboard({
 
     {/* Compact 2x2 Module Shortcuts */}
     <div className="shrink-0 grid grid-cols-2 gap-2.5">
-      <button onClick={()=>onNavigate('expenses')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('expenses')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center shrink-0">
           <Receipt size={17}/>
         </span>
@@ -941,7 +941,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('salary')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('salary')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25 flex items-center justify-center shrink-0">
           <Wallet size={17}/>
         </span>
@@ -952,7 +952,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('todos')} className="panel !py-3.5 !px-3 min-h-[64px] group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('todos')} className="panel !py-4 !px-3 min-h-[72px] group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-500/25 flex items-center justify-center shrink-0">
           <CheckSquare size={17}/>
         </span>
@@ -967,7 +967,7 @@ function HomeDashboard({
         )}
       </button>
 
-      <button onClick={()=>onNavigate('stats')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('stats')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-600 text-white shadow-sm shadow-cyan-500/25 flex items-center justify-center shrink-0">
           <BarChart3 size={17}/>
         </span>
@@ -981,11 +981,11 @@ function HomeDashboard({
 
     {/* Compact Utility Shortcuts */}
     <div className="shrink-0 grid grid-cols-2 gap-2.5">
-      <button onClick={()=>onNavigate('history')} className="panel !py-2.5 !px-3 min-h-[42px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+      <button onClick={()=>onNavigate('history')} className="panel !py-3 !px-3 min-h-[46px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <History size={14} className="text-blue-600 dark:text-sky-400"/>
         <span>Month History</span>
       </button>
-      <button onClick={()=>onNavigate('settings')} className="panel !py-2.5 !px-3 min-h-[42px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+      <button onClick={()=>onNavigate('settings')} className="panel !py-3 !px-3 min-h-[46px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <Settings size={14} className="text-slate-600 dark:text-slate-300"/>
         <span>Settings</span>
       </button>
@@ -1032,7 +1032,16 @@ function HomeDashboard({
 function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button type="button" onClick={onClick} className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] active:scale-95 transition-all duration-200 ${active?'text-blue-700 dark:text-sky-300 font-semibold':'text-slate-600 dark:text-slate-300 font-medium'}`}><span className={`px-3.5 py-1 rounded-full transition-all duration-200 ${active?'bg-blue-100/90 dark:bg-sky-500/25 text-blue-600 dark:text-sky-300':'bg-transparent'}`}>{icon}</span><span className="leading-none">{label}</span></button>}
 
 function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDeleteRow,onExportCSV}:{store:Store;month:ReturnType<typeof getActiveMonth>;onSelectMonth:(key:string)=>void;onDeleteMonth:(key:string)=>void;onEditRow:(row:ExpenseRow)=>void;onDeleteRow:(row:ExpenseRow)=>void;onExportCSV:()=>void}){
+ const [category,setCategory]=useState<'all'|'expenses'|'wallet'>('all');
  const [expandedDate,setExpandedDate]=useState<string|null>(null);
+ const [expandedWalletDate,setExpandedWalletDate]=useState<string|null>(null);
+
+ const walletStore=useMemo(()=>loadSalaryStore(),[]);
+ const allMonthKeys=useMemo(()=>{
+  const keys=new Set<string>([...Object.keys(store.months),...Object.keys(walletStore.months)]);
+  return [...keys].sort().reverse();
+ },[store.months,walletStore.months]);
+
  const dayRows=useMemo(()=>{
   const map=new Map<string,ExpenseRow[]>();
   for(const r of month.rows){const arr=map.get(r.date)||[];arr.push(r);map.set(r.date,arr)}
@@ -1040,95 +1049,229 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
  },[month.rows]);
  const total=monthlyTotal(month.rows);
  const left=remainingBudget(month.budget,month.rows);
+
+ const walletMonth=walletStore.months[month.monthKey];
+ const walletEntries=useMemo(()=>{
+  const list=walletMonth?.entries||[];
+  return [...list].sort((a,b)=>b.date.localeCompare(a.date));
+ },[walletMonth]);
+ const walletDayRows=useMemo(()=>{
+  const map=new Map<string,SalaryEntry[]>();
+  for(const e of walletEntries){const arr=map.get(e.date)||[];arr.push(e);map.set(e.date,arr)}
+  return [...map.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+ },[walletEntries]);
+ const walletSalary=walletMonth?.salary??0;
+ const walletIncome=walletEntries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
+ const walletExpenses=walletEntries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
+ const walletSavings=walletEntries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
+ const walletNet=walletSalary+walletIncome-walletExpenses-walletSavings;
+
  return <div className="space-y-3">
   <div className="flex items-center justify-between">
    <h2 className="glass-pill text-xs font-bold">Month History</h2>
    <button onClick={onExportCSV} className="inline-flex items-center gap-1 rounded-xl border border-blue-200/75 dark:border-blue-400/20 bg-white/85 dark:bg-[#070c18]/80 backdrop-blur-md px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 shadow-sm transition"><Download size={13}/>CSV</button>
   </div>
+
+  {/* Month Selector Strip */}
   <div className="flex gap-2 overflow-x-auto pb-1">
-   {Object.keys(store.months).sort().reverse().map(key=>{
+   {allMonthKeys.map(key=>{
     const m=store.months[key];
+    const wm=walletStore.months[key];
+    const expTotal=m?monthlyTotal(m.rows):0;
+    const expCount=m?.rows?.length??0;
+    const walCount=wm?.entries?.length??0;
     const active=key===month.monthKey;
     return <div key={key} className={`shrink-0 rounded-xl border px-3 py-2 flex items-center gap-2 backdrop-blur-lg transition ${active?'border-blue-400 bg-blue-50/85 dark:border-sky-400/60 dark:bg-sky-950/35 shadow-sm':'border-blue-200/75 dark:border-blue-400/20 bg-white/75 dark:bg-[#070c18]/70'}`}>
      <button className="text-left" onClick={()=>onSelectMonth(key)}>
       <b className="block text-xs text-slate-900 dark:text-white">{formatMonthLabel(key)}</b>
-      <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">{formatINR(monthlyTotal(m.rows))} · {m.rows.length}</span>
+      <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">{formatINR(expTotal)} · {expCount}{walCount>0?` · ${walCount}w`:''}</span>
      </button>
-     {key!==currentMonthKey()&&<button aria-label="Delete month" onClick={()=>onDeleteMonth(key)} className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded-lg"><Trash2 size={14}/></button>}
+     {key!==currentMonthKey()&&m&&<button aria-label="Delete month" onClick={()=>onDeleteMonth(key)} className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded-lg"><Trash2 size={14}/></button>}
     </div>;
    })}
   </div>
-  <section className="panel !p-0 overflow-hidden">
-   <div className="flex items-center justify-between px-3 py-2 border-b border-blue-100/80 dark:border-white/10 text-xs">
-    <b className="text-slate-900 dark:text-white">{formatMonthLabel(month.monthKey)}</b>
-    <span className="text-slate-600 dark:text-slate-300">Spent <b className="text-slate-900 dark:text-white">{formatINR(total)}</b> · Left <b className={left<0?'text-rose-600 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{formatINR(left)}</b></span>
-   </div>
-   {dayRows.length===0?<p className="p-6 text-center text-xs text-slate-600 dark:text-slate-300">No expenses recorded for {formatMonthLabel(month.monthKey)}.</p>:<div className="overflow-x-auto">
-    <table className="w-full text-left border-collapse text-xs">
-     <thead>
-      <tr className="border-b border-blue-100/80 dark:border-white/10 bg-blue-50/60 dark:bg-blue-950/25 text-[11px] text-slate-600 dark:text-slate-300">
-       <th className="py-2 px-2.5 font-semibold whitespace-nowrap">Date</th>
-       <th className="py-2 px-2 font-semibold">Routes &amp; Details</th>
-       <th className="py-2 px-2.5 font-semibold text-right whitespace-nowrap">Total</th>
-      </tr>
-     </thead>
-     <tbody className="divide-y divide-blue-100/70 dark:divide-white/10">
-      {dayRows.map(([date,entries])=>{
-       const dayTotal=entries.reduce((s,r)=>s+r.amount,0);
-       const dObj=new Date(`${date}T00:00:00`);
-       const dayLabel=`${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}`;
-       const weekday=dObj.toLocaleDateString('en-IN',{weekday:'short'});
-       const notes=[...new Set(entries.map(r=>r.note).filter(Boolean))];
-       const isOpen=expandedDate===date;
-       return <>
-        <tr key={date} onClick={()=>setExpandedDate(isOpen?null:date)} className="cursor-pointer hover:bg-blue-50/45 dark:hover:bg-white/[0.04] transition">
-         <td className="py-2 px-2.5 whitespace-nowrap align-top">
-          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{dayLabel}</span>
-          <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">{weekday}</span>
-         </td>
-         <td className="py-2 px-2 align-top">
-          <div className="flex flex-wrap gap-1">
-           {entries.map(r=>{
-            const col=store.schema.columns.find(c=>c.id===r.columnId);
-            return <span key={r.id} className="inline-flex items-center gap-1 rounded-md bg-blue-50/85 dark:bg-sky-500/15 border border-blue-100/70 dark:border-sky-400/15 px-1.5 py-0.5 text-[11px] text-slate-800 dark:text-slate-200">
-             <span>{col?.shortLabel||col?.label||'Other'}</span>
-             <b className="text-blue-700 dark:text-sky-300">{formatINR(r.amount)}</b>
-            </span>;
-           })}
-          </div>
-          {notes.length>0&&<p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 truncate max-w-[220px]">{notes.join(' · ')}</p>}
-         </td>
-         <td className="py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap align-top text-slate-950 dark:text-white">{formatINR(dayTotal)}</td>
-        </tr>
-        {isOpen&&<tr key={`${date}-detail`} className="animate-accordion bg-blue-50/45 dark:bg-blue-950/20">
-         <td colSpan={3} className="px-2.5 py-1.5">
-          <div className="space-y-1">
-           {entries.map(r=>{
-            const col=store.schema.columns.find(c=>c.id===r.columnId);
-            return <div key={r.id} className="flex items-center justify-between gap-2 text-[11px] py-0.5">
-             <span className="truncate text-slate-700 dark:text-slate-200">{col?.label||'Other'}{r.note?` — ${r.note}`:''}</span>
-             <div className="flex items-center gap-1 shrink-0">
-              <b className="tabular-nums text-slate-900 dark:text-white">{formatINR(r.amount)}</b>
-              <button aria-label="Edit entry" onClick={e=>{e.stopPropagation();onEditRow(r)}} className="p-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 rounded"><Pencil size={12}/></button>
-              <button aria-label="Delete entry" onClick={e=>{e.stopPropagation();onDeleteRow(r)}} className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"><Trash2 size={12}/></button>
-             </div>
-            </div>;
-           })}
-          </div>
-         </td>
-        </tr>}
-       </>;
-      })}
-     </tbody>
-     <tfoot>
-      <tr className="border-t border-blue-200/75 dark:border-white/10 bg-blue-50/60 dark:bg-blue-950/25 font-semibold text-slate-900 dark:text-white">
-       <td colSpan={2} className="py-2 px-2.5">Total ({dayRows.length} {dayRows.length===1?'day':'days'} · {month.rows.length} entries)</td>
-       <td className="py-2 px-2.5 text-right tabular-nums">{formatINR(total)}</td>
-      </tr>
-     </tfoot>
-    </table>
-   </div>}
-  </section>
+
+  {/* Category Switcher: All / Daily Expenses / Wallet */}
+  <div className="panel !p-1 grid grid-cols-3 gap-1">
+   {([['all','All Records'],['expenses','Daily Expenses'],['wallet','Wallet']] as const).map(([id,label])=>(
+    <button
+     key={id}
+     type="button"
+     onClick={()=>setCategory(id)}
+     className={`py-1.5 rounded-xl text-xs font-semibold transition-all ${category===id?'bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-sm':'text-slate-600 dark:text-slate-300 hover:bg-blue-50/70 dark:hover:bg-white/5'}`}
+    >
+     {label}
+    </button>
+   ))}
+  </div>
+
+  {/* Daily Expenses Section */}
+  {(category==='all'||category==='expenses')&&(
+   <section key={`hist-exp-${month.monthKey}`} className="animate-tab-in panel !p-0 overflow-hidden">
+    <div className="flex items-center justify-between px-3 py-2 border-b border-blue-100/80 dark:border-white/10 text-xs">
+     <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+      <Receipt size={13} className="text-sky-600 dark:text-sky-400"/>
+      Daily Expenses · {formatMonthLabel(month.monthKey)}
+     </span>
+     <span className="text-slate-600 dark:text-slate-300">Spent <b className="text-slate-900 dark:text-white">{formatINR(total)}</b> · Left <b className={left<0?'text-rose-600 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{formatINR(left)}</b></span>
+    </div>
+    {dayRows.length===0?<p className="p-6 text-center text-xs text-slate-600 dark:text-slate-300">No daily expenses recorded for {formatMonthLabel(month.monthKey)}.</p>:<div className="overflow-x-auto">
+     <table className="w-full text-left border-collapse text-xs">
+      <thead>
+       <tr className="border-b border-blue-100/80 dark:border-white/10 bg-blue-50/60 dark:bg-blue-950/25 text-[11px] text-slate-600 dark:text-slate-300">
+        <th className="py-2 px-2.5 font-semibold whitespace-nowrap">Date</th>
+        <th className="py-2 px-2 font-semibold">Routes &amp; Notes</th>
+        <th className="py-2 px-2.5 font-semibold text-right whitespace-nowrap">Total</th>
+       </tr>
+      </thead>
+      <tbody className="divide-y divide-blue-100/70 dark:divide-white/10">
+       {dayRows.map(([date,entries])=>{
+        const dayTotal=entries.reduce((s,r)=>s+r.amount,0);
+        const dObj=new Date(`${date}T00:00:00`);
+        const dayLabel=`${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}`;
+        const weekday=dObj.toLocaleDateString('en-IN',{weekday:'short'});
+        const notes=[...new Set(entries.map(r=>r.note).filter(Boolean))];
+        const isOpen=expandedDate===date;
+        return <>
+         <tr key={date} onClick={()=>setExpandedDate(isOpen?null:date)} className="cursor-pointer hover:bg-blue-50/45 dark:hover:bg-white/[0.04] transition">
+          <td className="py-2 px-2.5 whitespace-nowrap align-top">
+           <span className="font-semibold text-slate-900 dark:text-slate-100 block">{dayLabel}</span>
+           <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">{weekday}</span>
+          </td>
+          <td className="py-2 px-2 align-top">
+           <div className="flex flex-wrap gap-1">
+            {entries.map(r=>{
+             const col=store.schema.columns.find(c=>c.id===r.columnId);
+             const routeLabel=col?.shortLabel||col?.label||'Other';
+             return <span key={r.id} className="inline-flex items-center gap-1 rounded-md bg-blue-50/85 dark:bg-sky-500/15 border border-blue-100/70 dark:border-sky-400/15 px-1.5 py-0.5 text-[11px] text-slate-800 dark:text-slate-200">
+              <span>{routeLabel}</span>
+              <b className="text-blue-700 dark:text-sky-300">{formatINR(r.amount)}</b>
+             </span>;
+            })}
+           </div>
+           {notes.length>0&&<p className="mt-1 text-[11px] font-medium text-sky-700 dark:text-sky-300 break-words">Note: {notes.join(' · ')}</p>}
+          </td>
+          <td className="py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap align-top text-slate-950 dark:text-white">{formatINR(dayTotal)}</td>
+         </tr>
+         {isOpen&&<tr key={`${date}-detail`} className="animate-accordion bg-blue-50/45 dark:bg-blue-950/20">
+          <td colSpan={3} className="px-2.5 py-1.5">
+           <div className="space-y-1">
+            {entries.map(r=>{
+             const col=store.schema.columns.find(c=>c.id===r.columnId);
+             return <div key={r.id} className="flex items-center justify-between gap-2 text-[11px] py-0.5">
+              <div className="min-w-0 flex-1">
+               <span className="block truncate font-medium text-slate-800 dark:text-slate-100">{col?.label||'Other'}</span>
+               {r.note&&<span className="block text-[10.5px] font-medium text-sky-700 dark:text-sky-300 break-words">Note: {r.note}</span>}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+               <b className="tabular-nums text-slate-900 dark:text-white">{formatINR(r.amount)}</b>
+               <button aria-label="Edit entry" onClick={e=>{e.stopPropagation();onEditRow(r)}} className="p-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 rounded"><Pencil size={12}/></button>
+               <button aria-label="Delete entry" onClick={e=>{e.stopPropagation();onDeleteRow(r)}} className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"><Trash2 size={12}/></button>
+              </div>
+             </div>;
+            })}
+           </div>
+          </td>
+         </tr>}
+        </>;
+       })}
+      </tbody>
+      <tfoot>
+       <tr className="border-t border-blue-200/75 dark:border-white/10 bg-blue-50/60 dark:bg-blue-950/25 font-semibold text-slate-900 dark:text-white">
+        <td colSpan={2} className="py-2 px-2.5">Total ({dayRows.length} {dayRows.length===1?'day':'days'} · {month.rows.length} entries)</td>
+        <td className="py-2 px-2.5 text-right tabular-nums">{formatINR(total)}</td>
+       </tr>
+      </tfoot>
+     </table>
+    </div>}
+   </section>
+  )}
+
+  {/* Wallet Records Section */}
+  {(category==='all'||category==='wallet')&&(
+   <section key={`hist-wal-${month.monthKey}`} className="animate-tab-in panel !p-0 overflow-hidden">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-blue-100/80 dark:border-white/10 text-xs">
+     <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+      <Wallet size={13} className="text-indigo-600 dark:text-indigo-400"/>
+      Wallet Records · {formatMonthLabel(month.monthKey)}
+     </span>
+     <span className="text-[11px] text-slate-600 dark:text-slate-300">
+      Out <b className="text-rose-600 dark:text-rose-400">{formatINR(walletExpenses)}</b> · Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(walletSavings)}</b> · Net <b className={walletNet<0?'text-rose-600 dark:text-red-400':'text-slate-900 dark:text-white'}>{formatINR(walletNet)}</b>
+     </span>
+    </div>
+    {walletDayRows.length===0?<p className="p-6 text-center text-xs text-slate-600 dark:text-slate-300">No wallet records for {formatMonthLabel(month.monthKey)}.</p>:<div className="overflow-x-auto">
+     <table className="w-full text-left border-collapse text-xs">
+      <thead>
+       <tr className="border-b border-blue-100/80 dark:border-white/10 bg-indigo-50/60 dark:bg-indigo-950/25 text-[11px] text-slate-600 dark:text-slate-300">
+        <th className="py-2 px-2.5 font-semibold whitespace-nowrap">Date</th>
+        <th className="py-2 px-2 font-semibold">Category &amp; Reason</th>
+        <th className="py-2 px-2.5 font-semibold text-right whitespace-nowrap">Net</th>
+       </tr>
+      </thead>
+      <tbody className="divide-y divide-blue-100/70 dark:divide-white/10">
+       {walletDayRows.map(([date,entries])=>{
+        const dObj=new Date(`${date}T00:00:00`);
+        const dayLabel=`${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}`;
+        const weekday=dObj.toLocaleDateString('en-IN',{weekday:'short'});
+        const dayDelta=entries.reduce((s,e)=>s+(e.kind==='income'?e.amount:e.kind==='transfer'?0:-e.amount),0);
+        const notes=[...new Set(entries.map(e=>e.note?.trim()).filter(Boolean))];
+        const isOpen=expandedWalletDate===date;
+        return <>
+         <tr key={`w-${date}`} onClick={()=>setExpandedWalletDate(isOpen?null:date)} className="cursor-pointer hover:bg-blue-50/45 dark:hover:bg-white/[0.04] transition">
+          <td className="py-2 px-2.5 whitespace-nowrap align-top">
+           <span className="font-semibold text-slate-900 dark:text-slate-100 block">{dayLabel}</span>
+           <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">{weekday}</span>
+          </td>
+          <td className="py-2 px-2 align-top">
+           <div className="flex flex-wrap gap-1">
+            {entries.map(e=>{
+             const badgeColor=e.kind==='expense'?'bg-rose-50/90 dark:bg-rose-500/15 border-rose-200/70 dark:border-rose-400/20 text-rose-700 dark:text-rose-300':e.kind==='saving'?'bg-emerald-50/90 dark:bg-emerald-500/15 border-emerald-200/70 dark:border-emerald-400/20 text-emerald-700 dark:text-emerald-300':e.kind==='income'?'bg-blue-50/90 dark:bg-sky-500/15 border-blue-200/70 dark:border-sky-400/20 text-blue-700 dark:text-sky-300':'bg-amber-50/90 dark:bg-amber-500/15 border-amber-200/70 dark:border-amber-400/20 text-amber-700 dark:text-amber-300';
+             const label=e.kind==='transfer'?`${e.account}→${e.toAccount}`:e.category;
+             return <span key={e.id} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ${badgeColor}`}>
+              <span>{label}</span>
+              <b>{formatINR(e.amount)}</b>
+             </span>;
+            })}
+           </div>
+           {notes.length>0&&<p className="mt-1 text-[11px] font-medium text-indigo-700 dark:text-sky-300 break-words">Reason: {notes.join(' · ')}</p>}
+          </td>
+          <td className={`py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap align-top ${dayDelta<0?'text-rose-600 dark:text-rose-400':dayDelta>0?'text-emerald-600 dark:text-emerald-400':'text-slate-900 dark:text-white'}`}>
+           {dayDelta>0?'+':dayDelta<0?'-':''}{formatINR(Math.abs(dayDelta))}
+          </td>
+         </tr>
+         {isOpen&&<tr key={`w-${date}-detail`} className="animate-accordion bg-indigo-50/40 dark:bg-indigo-950/20">
+          <td colSpan={3} className="px-2.5 py-1.5">
+           <div className="space-y-1.5">
+            {entries.map(e=>{
+             const sign=e.kind==='expense'?'-':e.kind==='income'?'+':'';
+             const amtColor=e.kind==='expense'?'text-rose-600 dark:text-rose-400':e.kind==='saving'?'text-emerald-600 dark:text-emerald-400':e.kind==='income'?'text-blue-600 dark:text-sky-400':'text-amber-600 dark:text-amber-400';
+             return <div key={e.id} className="flex items-start justify-between gap-2 text-[11px] py-0.5">
+              <div className="min-w-0 flex-1">
+               <span className="block font-medium text-slate-800 dark:text-slate-100">
+                {e.kind==='transfer'?`${e.account} → ${e.toAccount}`:e.category}{' '}
+                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">· {e.kind!=='transfer'?e.account||'Bank / UPI':'Transfer'}</span>
+               </span>
+               {e.note&&<span className="block text-[10.5px] font-medium text-indigo-700 dark:text-sky-300 break-words">{e.kind==='expense'?'Reason: ':'Note: '}{e.note}</span>}
+              </div>
+              <b className={`tabular-nums shrink-0 ${amtColor}`}>{sign}{formatINR(e.amount)}</b>
+             </div>;
+            })}
+           </div>
+          </td>
+         </tr>}
+        </>;
+       })}
+      </tbody>
+      <tfoot>
+       <tr className="border-t border-blue-200/75 dark:border-white/10 bg-indigo-50/60 dark:bg-indigo-950/25 font-semibold text-slate-900 dark:text-white">
+        <td colSpan={2} className="py-2 px-2.5">Total ({walletDayRows.length} {walletDayRows.length===1?'day':'days'} · {walletEntries.length} entries)</td>
+        <td className="py-2 px-2.5 text-right tabular-nums">{formatINR(walletNet)}</td>
+       </tr>
+      </tfoot>
+     </table>
+    </div>}
+   </section>
+  )}
  </div>;
 }
 
