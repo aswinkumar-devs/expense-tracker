@@ -1,0 +1,1419 @@
+{
+  "schema": {
+    "noteEnabled": true,
+    "columns": [
+      {
+        "id": "sk",
+        "label": "Somanur → Karumathampatti",
+        "shortLabel": "Som→Kar",
+        "defaultFare": 15
+      },
+      {
+        "id": "kg",
+        "label": "Karumathampatti → Gandhipuram",
+        "shortLabel": "Kar→Gan",
+        "defaultFare": 25
+      },
+      {
+        "id": "grp",
+        "label": "Gandhipuram → R.S. Puram",
+        "shortLabel": "Gan→R.S.",
+        "defaultFare": 15
+      },
+      {
+        "id": "rpg",
+        "label": "R.S. Puram → Gandhipuram",
+        "shortLabel": "R.S.→Gan",
+        "defaultFare": 15
+      },
+      {
+        "id": "gk",
+        "label": "Gandhipuram → Karumathampatti",
+        "shortLabel": "Gan→Kar",
+        "defaultFare": 25
+      },
+      {
+        "id": "ks",
+        "label": "Karumathampatti → Somanur",
+        "shortLabel": "Kar→Som",
+        "defaultFare": 15
+      },
+      {
+        "id": "others",
+        "label": "Others",
+        "shortLabel": "Others",
+        "defaultFare": 0
+      }
+    ]
+  },
+  "activeMonthKey": "2026-12",
+  "months": {
+    "2026-11": {
+      "monthKey": "2026-11",
+      "budget": 3500,
+      "rows": [
+        {
+          "id": "exp-001",
+          "date": "2026-11-02",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-002",
+          "date": "2026-11-02",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-003",
+          "date": "2026-11-02",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-004",
+          "date": "2026-11-02",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-005",
+          "date": "2026-11-02",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-006",
+          "date": "2026-11-02",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-007",
+          "date": "2026-11-03",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-008",
+          "date": "2026-11-03",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-009",
+          "date": "2026-11-03",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-010",
+          "date": "2026-11-03",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-011",
+          "date": "2026-11-03",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-012",
+          "date": "2026-11-03",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-013",
+          "date": "2026-11-04",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-014",
+          "date": "2026-11-04",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-015",
+          "date": "2026-11-04",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15,
+          "note": "Rainy evening auto share"
+        },
+        {
+          "id": "exp-016",
+          "date": "2026-11-04",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-017",
+          "date": "2026-11-04",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-018",
+          "date": "2026-11-04",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-019",
+          "date": "2026-11-04",
+          "time": "19:20",
+          "columnId": "others",
+          "amount": 40,
+          "note": "Auto from bus stand"
+        },
+        {
+          "id": "exp-020",
+          "date": "2026-11-05",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-021",
+          "date": "2026-11-05",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-022",
+          "date": "2026-11-05",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-023",
+          "date": "2026-11-05",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-024",
+          "date": "2026-11-05",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-025",
+          "date": "2026-11-05",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-026",
+          "date": "2026-11-06",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-027",
+          "date": "2026-11-06",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-028",
+          "date": "2026-11-06",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-029",
+          "date": "2026-11-06",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-030",
+          "date": "2026-11-06",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-031",
+          "date": "2026-11-06",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-032",
+          "date": "2026-11-07",
+          "time": "10:30",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-033",
+          "date": "2026-11-07",
+          "time": "11:00",
+          "columnId": "kg",
+          "amount": 25,
+          "note": "Weekend town trip"
+        },
+        {
+          "id": "exp-034",
+          "date": "2026-11-07",
+          "time": "16:20",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-035",
+          "date": "2026-11-07",
+          "time": "16:50",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-036",
+          "date": "2026-11-07",
+          "time": "17:10",
+          "columnId": "others",
+          "amount": 45,
+          "note": "Filter coffee & snacks"
+        },
+        {
+          "id": "exp-037",
+          "date": "2026-11-09",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-038",
+          "date": "2026-11-09",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-039",
+          "date": "2026-11-09",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-040",
+          "date": "2026-11-09",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-041",
+          "date": "2026-11-09",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-042",
+          "date": "2026-11-09",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-043",
+          "date": "2026-11-10",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-044",
+          "date": "2026-11-10",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-045",
+          "date": "2026-11-10",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-046",
+          "date": "2026-11-10",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-047",
+          "date": "2026-11-10",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-048",
+          "date": "2026-11-10",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-049",
+          "date": "2026-11-11",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-050",
+          "date": "2026-11-11",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-051",
+          "date": "2026-11-11",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-052",
+          "date": "2026-11-11",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-053",
+          "date": "2026-11-11",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-054",
+          "date": "2026-11-11",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-055",
+          "date": "2026-11-12",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-056",
+          "date": "2026-11-12",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-057",
+          "date": "2026-11-12",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-058",
+          "date": "2026-11-12",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-059",
+          "date": "2026-11-12",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-060",
+          "date": "2026-11-12",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-061",
+          "date": "2026-11-13",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-062",
+          "date": "2026-11-13",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-063",
+          "date": "2026-11-13",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-064",
+          "date": "2026-11-13",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-065",
+          "date": "2026-11-13",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-066",
+          "date": "2026-11-13",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-067",
+          "date": "2026-11-15",
+          "time": "17:30",
+          "columnId": "others",
+          "amount": 90,
+          "note": "Auto ride"
+        },
+        {
+          "id": "exp-068",
+          "date": "2026-11-16",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-069",
+          "date": "2026-11-16",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-070",
+          "date": "2026-11-16",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-071",
+          "date": "2026-11-16",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-072",
+          "date": "2026-11-16",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-073",
+          "date": "2026-11-16",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-074",
+          "date": "2026-11-17",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-075",
+          "date": "2026-11-17",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-076",
+          "date": "2026-11-17",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-077",
+          "date": "2026-11-17",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-078",
+          "date": "2026-11-17",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-079",
+          "date": "2026-11-17",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-080",
+          "date": "2026-11-18",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-081",
+          "date": "2026-11-18",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-082",
+          "date": "2026-11-18",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15,
+          "note": "Client visit detour"
+        },
+        {
+          "id": "exp-083",
+          "date": "2026-11-18",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-084",
+          "date": "2026-11-18",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-085",
+          "date": "2026-11-18",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-086",
+          "date": "2026-11-18",
+          "time": "14:15",
+          "columnId": "others",
+          "amount": 60,
+          "note": "Parking + tea"
+        },
+        {
+          "id": "exp-087",
+          "date": "2026-11-19",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-088",
+          "date": "2026-11-19",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-089",
+          "date": "2026-11-19",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-090",
+          "date": "2026-11-19",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-091",
+          "date": "2026-11-19",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-092",
+          "date": "2026-11-19",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-093",
+          "date": "2026-11-20",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-094",
+          "date": "2026-11-20",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-095",
+          "date": "2026-11-20",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-096",
+          "date": "2026-11-20",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-097",
+          "date": "2026-11-20",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-098",
+          "date": "2026-11-20",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-099",
+          "date": "2026-11-21",
+          "time": "10:30",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-100",
+          "date": "2026-11-21",
+          "time": "11:00",
+          "columnId": "kg",
+          "amount": 25,
+          "note": "Weekend town trip"
+        },
+        {
+          "id": "exp-101",
+          "date": "2026-11-21",
+          "time": "16:20",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-102",
+          "date": "2026-11-21",
+          "time": "16:50",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-103",
+          "date": "2026-11-21",
+          "time": "17:10",
+          "columnId": "others",
+          "amount": 45,
+          "note": "Filter coffee & snacks"
+        },
+        {
+          "id": "exp-104",
+          "date": "2026-11-23",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-105",
+          "date": "2026-11-23",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-106",
+          "date": "2026-11-23",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-107",
+          "date": "2026-11-23",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-108",
+          "date": "2026-11-23",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-109",
+          "date": "2026-11-23",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-110",
+          "date": "2026-11-24",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-111",
+          "date": "2026-11-24",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-112",
+          "date": "2026-11-24",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-113",
+          "date": "2026-11-24",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-114",
+          "date": "2026-11-24",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-115",
+          "date": "2026-11-24",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-116",
+          "date": "2026-11-25",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-117",
+          "date": "2026-11-25",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-118",
+          "date": "2026-11-25",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-119",
+          "date": "2026-11-25",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-120",
+          "date": "2026-11-25",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-121",
+          "date": "2026-11-25",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-122",
+          "date": "2026-11-26",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-123",
+          "date": "2026-11-26",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-124",
+          "date": "2026-11-26",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-125",
+          "date": "2026-11-26",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-126",
+          "date": "2026-11-26",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-127",
+          "date": "2026-11-26",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-128",
+          "date": "2026-11-27",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-129",
+          "date": "2026-11-27",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-130",
+          "date": "2026-11-27",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-131",
+          "date": "2026-11-27",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-132",
+          "date": "2026-11-27",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-133",
+          "date": "2026-11-27",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-134",
+          "date": "2026-11-30",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-135",
+          "date": "2026-11-30",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-136",
+          "date": "2026-11-30",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-137",
+          "date": "2026-11-30",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-138",
+          "date": "2026-11-30",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-139",
+          "date": "2026-11-30",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        }
+      ],
+      "createdAt": "2026-11-01T08:00:00.000Z"
+    },
+    "2026-12": {
+      "monthKey": "2026-12",
+      "budget": 3500,
+      "rows": [
+        {
+          "id": "exp-140",
+          "date": "2026-12-01",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-141",
+          "date": "2026-12-01",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-142",
+          "date": "2026-12-01",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-143",
+          "date": "2026-12-01",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-144",
+          "date": "2026-12-01",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-145",
+          "date": "2026-12-01",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-146",
+          "date": "2026-12-02",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-147",
+          "date": "2026-12-02",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-148",
+          "date": "2026-12-02",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-149",
+          "date": "2026-12-02",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-150",
+          "date": "2026-12-02",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-151",
+          "date": "2026-12-02",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-152",
+          "date": "2026-12-03",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-153",
+          "date": "2026-12-03",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-154",
+          "date": "2026-12-03",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15,
+          "note": "Express bus surcharge"
+        },
+        {
+          "id": "exp-155",
+          "date": "2026-12-03",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-156",
+          "date": "2026-12-03",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-157",
+          "date": "2026-12-03",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-158",
+          "date": "2026-12-03",
+          "time": "18:45",
+          "columnId": "others",
+          "amount": 50,
+          "note": "Fast-track bus pass topup"
+        },
+        {
+          "id": "exp-159",
+          "date": "2026-12-04",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-160",
+          "date": "2026-12-04",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-161",
+          "date": "2026-12-04",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-162",
+          "date": "2026-12-04",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-163",
+          "date": "2026-12-04",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-164",
+          "date": "2026-12-04",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-165",
+          "date": "2026-12-05",
+          "time": "11:00",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-166",
+          "date": "2026-12-05",
+          "time": "11:25",
+          "columnId": "kg",
+          "amount": 25,
+          "note": "Saturday errand"
+        },
+        {
+          "id": "exp-167",
+          "date": "2026-12-05",
+          "time": "15:10",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-168",
+          "date": "2026-12-05",
+          "time": "15:40",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-169",
+          "date": "2026-12-07",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-170",
+          "date": "2026-12-07",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-171",
+          "date": "2026-12-07",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-172",
+          "date": "2026-12-07",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-173",
+          "date": "2026-12-07",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-174",
+          "date": "2026-12-07",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-175",
+          "date": "2026-12-08",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-176",
+          "date": "2026-12-08",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-177",
+          "date": "2026-12-08",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15,
+          "note": "Heavy traffic detour"
+        },
+        {
+          "id": "exp-178",
+          "date": "2026-12-08",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-179",
+          "date": "2026-12-08",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-180",
+          "date": "2026-12-08",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-181",
+          "date": "2026-12-08",
+          "time": "19:30",
+          "columnId": "others",
+          "amount": 75,
+          "note": "Auto home in rain"
+        },
+        {
+          "id": "exp-182",
+          "date": "2026-12-09",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-183",
+          "date": "2026-12-09",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-184",
+          "date": "2026-12-09",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15
+        },
+        {
+          "id": "exp-185",
+          "date": "2026-12-09",
+          "time": "18:10",
+          "columnId": "rpg",
+          "amount": 15
+        },
+        {
+          "id": "exp-186",
+          "date": "2026-12-09",
+          "time": "18:35",
+          "columnId": "gk",
+          "amount": 25
+        },
+        {
+          "id": "exp-187",
+          "date": "2026-12-09",
+          "time": "19:05",
+          "columnId": "ks",
+          "amount": 15
+        },
+        {
+          "id": "exp-188",
+          "date": "2026-12-10",
+          "time": "08:15",
+          "columnId": "sk",
+          "amount": 15
+        },
+        {
+          "id": "exp-189",
+          "date": "2026-12-10",
+          "time": "08:40",
+          "columnId": "kg",
+          "amount": 25
+        },
+        {
+          "id": "exp-190",
+          "date": "2026-12-10",
+          "time": "09:10",
+          "columnId": "grp",
+          "amount": 15,
+          "note": "Morning commute"
+        },
+        {
+          "id": "exp-191",
+          "date": "2026-12-10",
+          "time": "10:25",
+          "columnId": "others",
+          "amount": 30,
+          "note": "Tea & snack"
+        }
+      ],
+      "createdAt": "2026-12-01T08:00:00.000Z"
+    }
+  }
+}

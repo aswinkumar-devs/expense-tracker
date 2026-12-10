@@ -1,86 +1,87 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeftRight,
-  Copy,
-  Download,
-  Landmark,
+  ChevronDown,
   Pencil,
   PiggyBank,
   Plus,
+  Repeat,
   Search,
-  Tag,
+  SlidersHorizontal,
   Target,
   Trash2,
   TrendingDown,
   TrendingUp,
-  Upload,
+  Undo2,
   Wallet,
   X,
 } from 'lucide-react';
-import { formatINR, formatMonthLabel, MONTH_NAMES, todayISO, uid } from '../lib/utils';
+import { currentMonthKey, formatINR, formatMonthLabel, MONTH_NAMES, todayISO, uid } from '../lib/utils';
+import { useAnimatedNumber } from '../lib/useAnimatedNumber';
+import { LedgerPagination } from './LedgerPagination';
+import {
+  clampDateToMonth,
+  csvCell,
+  daysInMonth,
+  KIND_META,
+  loadSalaryStore,
+  LS_KEY,
+  shortDayLabel,
+  type EntryKind,
+  type SalaryEntry,
+  type SalaryMonthData,
+  type SalaryStoreV2,
+  type SortOrder,
+} from './wallet/types';
+import { WalletEntrySheet } from './wallet/WalletEntrySheet';
+import { WalletReport, type AccountSummaryRow, type CategoryBreakdownRow } from './wallet/WalletReport';
 
-function csvCell(value: string | number): string {
-  const s = String(value);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+function KindBadgeIcon({ kind }: { kind: EntryKind }) {
+  const meta = KIND_META[kind];
+  const Icon =
+    kind === 'expense'
+      ? TrendingDown
+      : kind === 'saving'
+      ? PiggyBank
+      : kind === 'income'
+      ? TrendingUp
+      : ArrowLeftRight;
+  return (
+    <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${meta.badgeClass}`}>
+      <Icon size={13} />
+    </span>
+  );
 }
 
-type EntryKind = 'expense' | 'saving' | 'income' | 'transfer';
+function dayNetDisplay(entries: SalaryEntry[]): { text: string; className: string } {
+  const exp = entries.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0);
+  const sav = entries.filter((e) => e.kind === 'saving').reduce((s, e) => s + e.amount, 0);
+  const inc = entries.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0);
+  const trn = entries.filter((e) => e.kind === 'transfer').reduce((s, e) => s + e.amount, 0);
 
-type SalaryEntry = {
-  id: string;
-  date: string;
-  kind: EntryKind;
-  category: string;
-  account: string;
-  toAccount?: string;
-  amount: number;
-  note?: string;
-};
-
-type CategoryMap = Record<'expense' | 'saving' | 'income', string[]>;
-
-type SalaryMonthData = {
-  salary: number;
-  savingsGoal?: number;
-  entries: SalaryEntry[];
-};
-
-type SalaryStoreV2 = {
-  categories: CategoryMap;
-  accounts: string[];
-  months: Record<string, SalaryMonthData>;
-};
-
-const LS_KEY = 'salaryTracker.v1';
-
-const DEFAULT_CATEGORIES: CategoryMap = {
-  expense: ['Rent', 'Food', 'Bills', 'Groceries', 'Shopping', 'EMI', 'Medical', 'Other'],
-  saving: ['Bank Savings', 'SIP / Mutual Fund', 'RD / FD', 'Emergency Fund', 'Gold', 'Other'],
-  income: ['Bonus', 'Freelance', 'Cashback', 'Other'],
-};
-
-const DEFAULT_ACCOUNTS = ['Bank / UPI', 'Cash', 'Card'];
-
-function loadSalaryStore(): SalaryStoreV2 {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return { categories: DEFAULT_CATEGORIES, accounts: DEFAULT_ACCOUNTS, months: {} };
-    const parsed = JSON.parse(raw);
-    if (parsed && !parsed.months && typeof parsed === 'object') {
-      return { categories: DEFAULT_CATEGORIES, accounts: DEFAULT_ACCOUNTS, months: parsed as Record<string, SalaryMonthData> };
-    }
-    return {
-      categories: {
-        expense: parsed.categories?.expense?.length ? parsed.categories.expense : DEFAULT_CATEGORIES.expense,
-        saving: parsed.categories?.saving?.length ? parsed.categories.saving : DEFAULT_CATEGORIES.saving,
-        income: parsed.categories?.income?.length ? parsed.categories.income : DEFAULT_CATEGORIES.income,
-      },
-      accounts: parsed.accounts?.length ? parsed.accounts : DEFAULT_ACCOUNTS,
-      months: parsed.months || {},
-    };
-  } catch {
-    return { categories: DEFAULT_CATEGORIES, accounts: DEFAULT_ACCOUNTS, months: {} };
+  if (inc > 0 && exp === 0 && sav === 0) {
+    return { text: `+${formatINR(inc)}`, className: 'text-indigo-600 dark:text-cyan-400' };
   }
+  if (sav > 0 && exp === 0 && inc === 0) {
+    return { text: formatINR(sav), className: 'text-emerald-600 dark:text-emerald-400' };
+  }
+  if (exp > 0 && inc === 0 && sav === 0) {
+    return { text: `-${formatINR(exp)}`, className: 'text-rose-600 dark:text-red-400' };
+  }
+  if (exp === 0 && sav === 0 && inc === 0 && trn > 0) {
+    return { text: `⇄ ${formatINR(trn)}`, className: 'text-amber-600 dark:text-amber-400' };
+  }
+  const net = inc - exp - sav;
+  return {
+    text: `${net > 0 ? '+' : net < 0 ? '-' : ''}${formatINR(Math.abs(net))}`,
+    className:
+      net < 0
+        ? 'text-rose-600 dark:text-red-400'
+        : net > 0
+        ? 'text-blue-600 dark:text-sky-400'
+        : 'text-slate-600 dark:text-slate-300',
+  };
 }
 
 export function SalaryTracker({
@@ -97,47 +98,29 @@ export function SalaryTracker({
   const [salaryInput, setSalaryInput] = useState('');
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
-  const [addingAccount, setAddingAccount] = useState(false);
-  const [newAccInput, setNewAccInput] = useState('');
+
+  const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterKind, setFilterKind] = useState<'all' | EntryKind>('all');
   const [filterAccount, setFilterAccount] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'>('date_desc');
-  const [query, setQuery] = useState('');
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOrder>('date_desc');
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [showAll, setShowAll] = useState(false);
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetKind, setSheetKind] = useState<EntryKind>('expense');
+  const [sheetDate, setSheetDate] = useState<string | undefined>(undefined);
   const [editingEntry, setEditingEntry] = useState<SalaryEntry | null>(null);
-  const [kind, setKind] = useState<EntryKind>('expense');
-  const [category, setCategory] = useState('Rent');
-  const [account, setAccount] = useState(store.accounts[0] || 'Bank / UPI');
-  const [toAccount, setToAccount] = useState(store.accounts[1] || store.accounts[0] || 'Cash');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const [note, setNote] = useState('');
-  const [newCatInput, setNewCatInput] = useState('');
-  const [addingCat, setAddingCat] = useState(false);
-  const [kbInset, setKbInset] = useState<{ bottom: number; maxH?: number }>({ bottom: 0 });
 
-  useEffect(() => {
-    if (!sheetOpen) { setKbInset({ bottom: 0 }); return; }
-    const vv = window.visualViewport;
-    const update = () => {
-      if (!vv) return;
-      const bottom = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-      setKbInset({ bottom, maxH: Math.round(vv.height - 12) });
-    };
-    update();
-    vv?.addEventListener('resize', update);
-    vv?.addEventListener('scroll', update);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      vv?.removeEventListener('resize', update);
-      vv?.removeEventListener('scroll', update);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [sheetOpen]);
+  const [flashKey, setFlashKey] = useState(0);
+  const [undo, setUndo] = useState<{ label: string; action: () => void } | null>(null);
+  const [clearConfirm, setClearConfirm] = useState(false);
+  const [recurringExpanded, setRecurringExpanded] = useState(false);
+
+  const ledgerTopRef = useRef<HTMLDivElement>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -147,18 +130,56 @@ export function SalaryTracker({
     }
   }, [store]);
 
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  useEffect(() => {
+    setOpenDay(null);
+    setEditingSalary(false);
+    setEditingGoal(false);
+    setRecurringExpanded(false);
+    setPage(0);
+    setShowAll(false);
+  }, [monthKey]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [filterKind, filterAccount, filterCategory, query, sortBy]);
+
+  useEffect(() => {
+    if (!clearConfirm) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setClearConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [clearConfirm]);
+
   const prevMonthKey = useMemo(() => {
-    const keys = Object.keys(store.months).filter((k) => k < monthKey).sort().reverse();
+    const keys = Object.keys(store.months)
+      .filter((k) => k < monthKey)
+      .sort()
+      .reverse();
     return keys[0] || null;
   }, [store.months, monthKey]);
 
   const prevMonthSalary = prevMonthKey ? store.months[prevMonthKey]?.salary || 0 : 0;
   const prevMonthGoal = prevMonthKey ? store.months[prevMonthKey]?.savingsGoal || 0 : 0;
-  const monthData: SalaryMonthData = store.months[monthKey] || {
-    salary: prevMonthSalary,
-    savingsGoal: prevMonthGoal,
-    entries: [],
-  };
+
+  const monthData: SalaryMonthData = useMemo(
+    () =>
+      store.months[monthKey] || {
+        salary: prevMonthSalary,
+        savingsGoal: prevMonthGoal,
+        entries: [],
+      },
+    [store.months, monthKey, prevMonthSalary, prevMonthGoal]
+  );
 
   function updateMonth(updater: (cur: SalaryMonthData) => SalaryMonthData) {
     setStore((prev) => {
@@ -171,30 +192,69 @@ export function SalaryTracker({
     });
   }
 
-  const extraIncome = monthData.entries.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0);
+  const extraIncome = useMemo(
+    () => monthData.entries.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0),
+    [monthData.entries]
+  );
   const totalIncome = monthData.salary + extraIncome;
-  const totalExpenses = monthData.entries.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0);
-  const totalSavings = monthData.entries.filter((e) => e.kind === 'saving').reduce((s, e) => s + e.amount, 0);
+  const totalExpenses = useMemo(
+    () => monthData.entries.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0),
+    [monthData.entries]
+  );
+  const totalSavings = useMemo(
+    () => monthData.entries.filter((e) => e.kind === 'saving').reduce((s, e) => s + e.amount, 0),
+    [monthData.entries]
+  );
+  const transferTotal = useMemo(
+    () => monthData.entries.filter((e) => e.kind === 'transfer').reduce((s, e) => s + e.amount, 0),
+    [monthData.entries]
+  );
   const cashInHand = totalIncome - totalExpenses - totalSavings;
+
+  const animBalance = useAnimatedNumber(cashInHand);
+  const animExpenses = useAnimatedNumber(totalExpenses);
+  const animSavings = useAnimatedNumber(totalSavings);
 
   const expensePct = totalIncome > 0 ? Math.min(100, (totalExpenses / totalIncome) * 100) : 0;
   const savingPct = totalIncome > 0 ? Math.min(100 - expensePct, (totalSavings / totalIncome) * 100) : 0;
   const goal = monthData.savingsGoal || 0;
   const goalPct = goal > 0 ? Math.min(100, Math.round((totalSavings / goal) * 100)) : 0;
 
-  // Account-wise net flow for the month (includes transfers)
-  const accountSummary = useMemo(() => {
-    const map = new Map<string, { inflow: number; outflow: number }>();
-    for (const acc of store.accounts) map.set(acc, { inflow: 0, outflow: 0 });
+  const isCurrentMonth = monthKey === currentMonthKey();
+  const remainingDays = isCurrentMonth ? Math.max(1, daysInMonth(monthKey) - new Date().getDate() + 1) : 1;
+  const safeDaily = Math.max(0, cashInHand) / remainingDays;
+
+  const counts = useMemo(() => {
+    const c = { expense: 0, saving: 0, income: 0, transfer: 0 };
+    for (const e of monthData.entries) c[e.kind]++;
+    return c;
+  }, [monthData.entries]);
+
+  const pendingRecurring = useMemo(() => {
+    if (!prevMonthKey || monthData.dismissedRecurring) return [];
+    const prevEntries = store.months[prevMonthKey]?.entries || [];
+    return prevEntries.filter(
+      (pe) =>
+        pe.recurring &&
+        !monthData.entries.some(
+          (ce) => ce.kind === pe.kind && ce.category === pe.category && ce.amount === pe.amount
+        )
+    );
+  }, [prevMonthKey, store.months, monthData.entries, monthData.dismissedRecurring]);
+
+  const accountSummary = useMemo<AccountSummaryRow[]>(() => {
+    const map = new Map<string, { inflow: number; outflow: number; count: number }>();
+    for (const acc of store.accounts) map.set(acc, { inflow: 0, outflow: 0, count: 0 });
     const primaryAcc = store.accounts[0] || 'Bank / UPI';
     if (monthData.salary > 0) {
-      const cur = map.get(primaryAcc) || { inflow: 0, outflow: 0 };
+      const cur = map.get(primaryAcc) || { inflow: 0, outflow: 0, count: 0 };
       cur.inflow += monthData.salary;
       map.set(primaryAcc, cur);
     }
     for (const e of monthData.entries) {
       const acc = e.account || primaryAcc;
-      const cur = map.get(acc) || { inflow: 0, outflow: 0 };
+      const cur = map.get(acc) || { inflow: 0, outflow: 0, count: 0 };
+      cur.count++;
       if (e.kind === 'expense' || e.kind === 'saving') {
         cur.outflow += e.amount;
         map.set(acc, cur);
@@ -205,26 +265,39 @@ export function SalaryTracker({
         cur.outflow += e.amount;
         map.set(acc, cur);
         if (e.toAccount) {
-          const dest = map.get(e.toAccount) || { inflow: 0, outflow: 0 };
+          const dest = map.get(e.toAccount) || { inflow: 0, outflow: 0, count: 0 };
           dest.inflow += e.amount;
+          dest.count++;
           map.set(e.toAccount, dest);
         }
       }
     }
-    return [...map.entries()];
+    return [...map.entries()].map(([account, v]) => ({
+      account,
+      inflow: v.inflow,
+      outflow: v.outflow,
+      net: v.inflow - v.outflow,
+      count: v.count,
+    }));
   }, [monthData, store.accounts]);
 
-  const categoryBreakdown = useMemo(() => {
-    const map = new Map<string, { kind: 'expense' | 'saving'; total: number }>();
+  const categoryBreakdown = useMemo<CategoryBreakdownRow[]>(() => {
+    const map = new Map<string, { kind: 'expense' | 'saving'; total: number; count: number }>();
     for (const e of monthData.entries) {
       if (e.kind !== 'expense' && e.kind !== 'saving') continue;
       const key = `${e.kind}:${e.category}`;
-      const cur = map.get(key) || { kind: e.kind, total: 0 };
+      const cur = map.get(key) || { kind: e.kind, total: 0, count: 0 };
       cur.total += e.amount;
+      cur.count++;
       map.set(key, cur);
     }
     return [...map.entries()]
-      .map(([key, v]) => ({ category: key.split(':').slice(1).join(':'), kind: v.kind, total: v.total }))
+      .map(([key, v]) => ({
+        category: key.split(':').slice(1).join(':'),
+        kind: v.kind,
+        total: v.total,
+        count: v.count,
+      }))
       .sort((a, b) => b.total - a.total);
   }, [monthData.entries]);
 
@@ -258,8 +331,12 @@ export function SalaryTracker({
       });
   }, [monthData.entries, filterKind, filterAccount, filterCategory, sortBy, query]);
 
-  const filteredTotal = useMemo(
-    () => filteredEntries.reduce((s, e) => s + (e.kind === 'income' ? e.amount : e.kind === 'transfer' ? 0 : -e.amount), 0),
+  const filteredNet = useMemo(
+    () =>
+      filteredEntries.reduce(
+        (s, e) => s + (e.kind === 'income' ? e.amount : e.kind === 'transfer' ? 0 : -e.amount),
+        0
+      ),
     [filteredEntries]
   );
 
@@ -273,124 +350,120 @@ export function SalaryTracker({
     return [...map.entries()];
   }, [filteredEntries]);
 
-  const hasActiveFilters = filterKind !== 'all' || filterAccount !== 'all' || filterCategory !== 'all' || query.trim() !== '';
+  const activeFilterCount =
+    (filterKind !== 'all' ? 1 : 0) +
+    (filterAccount !== 'all' ? 1 : 0) +
+    (filterCategory !== 'all' ? 1 : 0) +
+    (sortBy !== 'date_desc' ? 1 : 0);
+  const hasActiveFilters = activeFilterCount > 0 || query.trim() !== '';
 
-  function clearMonthEntries() {
-    if (!monthData.entries.length) return;
-    if (!confirm(`Clear all ${monthData.entries.length} wallet entries for ${formatMonthLabel(monthKey)}?`)) return;
-    updateMonth((cur) => ({ ...cur, entries: [] }));
-    notify('Wallet entries cleared', 'info');
+  function resetFilters() {
+    setFilterKind('all');
+    setFilterAccount('all');
+    setFilterCategory('all');
+    setSortBy('date_desc');
+    setQuery('');
   }
 
-  function openAdd(targetKind: EntryKind, existing?: SalaryEntry) {
-    const k = existing?.kind || targetKind;
+  function openAdd(targetKind: EntryKind, existing?: SalaryEntry, targetDate?: string) {
+    setSheetKind(existing?.kind || targetKind);
     setEditingEntry(existing || null);
-    setKind(k);
-    if (k === 'transfer') {
-      setCategory(existing?.category || 'Transfer');
-      setAccount(existing?.account || store.accounts[0] || 'Bank / UPI');
-      setToAccount(existing?.toAccount || store.accounts[1] || store.accounts[0] || 'Cash');
-    } else {
-      const cats = store.categories[k];
-      setCategory(existing?.category || cats[0] || 'Other');
-      setAccount(existing?.account || store.accounts[0] || 'Bank / UPI');
-    }
-    setAmount(existing ? String(existing.amount) : '');
-    setDate(existing?.date || (monthKey === todayISO().slice(0, 7) ? todayISO() : `${monthKey}-01`));
-    setNote(existing?.note || '');
-    setAddingCat(false);
-    setNewCatInput('');
+    setSheetDate(targetDate);
     setSheetOpen(true);
   }
 
-  function addCustomCategory() {
-    if (kind === 'transfer') return;
-    const name = newCatInput.trim();
-    if (!name) return;
-    if (store.categories[kind].some((c) => c.toLowerCase() === name.toLowerCase())) {
-      setCategory(store.categories[kind].find((c) => c.toLowerCase() === name.toLowerCase()) || name);
-      setAddingCat(false);
-      setNewCatInput('');
-      return;
-    }
-    setStore((prev) => ({
-      ...prev,
-      categories: { ...prev.categories, [kind]: [...prev.categories[kind], name] },
-    }));
-    setCategory(name);
-    setNewCatInput('');
-    setAddingCat(false);
-    notify(`Category "${name}" added`);
-  }
-
-  function deleteCategory(catName: string) {
-    if (kind === 'transfer' || store.categories[kind].length <= 1) return;
-    setStore((prev) => {
-      const nextCats = prev.categories[kind].filter((c) => c !== catName);
-      if (category === catName) setCategory(nextCats[0] || 'Other');
-      return { ...prev, categories: { ...prev.categories, [kind]: nextCats } };
-    });
-    notify(`Removed "${catName}"`, 'info');
-  }
-
-  function addAccount() {
-    const name = newAccInput.trim();
-    if (!name) return;
-    if (store.accounts.some((a) => a.toLowerCase() === name.toLowerCase())) {
-      notify('Account already exists', 'error');
-      return;
-    }
-    setStore((prev) => ({ ...prev, accounts: [...prev.accounts, name] }));
-    setNewAccInput('');
-    setAddingAccount(false);
-    notify(`Account "${name}" added`);
-  }
-
-  function saveEntry() {
-    const num = Number(amount);
-    if (!num || num <= 0) {
-      notify('Enter an amount above ₹0', 'error');
-      return;
-    }
-    if (kind === 'transfer' && account === toAccount) {
-      notify('Select two different accounts for transfer', 'error');
-      return;
-    }
-    const cat = kind === 'transfer' ? 'Transfer' : category.trim() || 'Other';
-    if (kind !== 'transfer' && !store.categories[kind].some((c) => c.toLowerCase() === cat.toLowerCase())) {
-      setStore((prev) => ({
-        ...prev,
-        categories: { ...prev.categories, [kind]: [...prev.categories[kind], cat] },
-      }));
-    }
-    const entry: SalaryEntry = {
-      id: editingEntry?.id || uid(),
-      date: date || todayISO(),
-      kind,
-      category: cat,
-      account: account || store.accounts[0] || 'Bank / UPI',
-      toAccount: kind === 'transfer' ? toAccount : undefined,
-      amount: num,
-      note: note.trim() || undefined,
-    };
+  function handleSaveEntry(entry: SalaryEntry, isEdit: boolean) {
     updateMonth((cur) => ({
       ...cur,
-      entries: editingEntry
-        ? cur.entries.map((e) => (e.id === editingEntry.id ? entry : e))
+      entries: isEdit
+        ? cur.entries.map((e) => (e.id === entry.id ? entry : e))
         : [...cur.entries, entry],
     }));
     setSheetOpen(false);
     setEditingEntry(null);
-    notify(editingEntry ? 'Entry updated' : 'Entry added');
+    setFlashKey((k) => k + 1);
+    notify(isEdit ? 'Entry updated' : 'Entry saved');
     onInsert?.(
-      kind === 'expense' ? `-${formatINR(num)}` : kind === 'income' ? `+${formatINR(num)}` : formatINR(num),
-      kind === 'transfer' ? `${account} → ${toAccount}` : cat
+      entry.kind === 'expense'
+        ? `-${formatINR(entry.amount)}`
+        : entry.kind === 'income'
+        ? `+${formatINR(entry.amount)}`
+        : formatINR(entry.amount),
+      entry.kind === 'transfer' ? `${entry.account} → ${entry.toAccount}` : entry.category
     );
   }
 
-  function removeEntry(id: string) {
-    updateMonth((cur) => ({ ...cur, entries: cur.entries.filter((e) => e.id !== id) }));
+  function removeEntry(entry: SalaryEntry) {
+    updateMonth((cur) => ({ ...cur, entries: cur.entries.filter((e) => e.id !== entry.id) }));
     notify('Entry deleted', 'info');
+    setUndo({
+      label: `Deleted ${entry.category} (${formatINR(entry.amount)})`,
+      action: () => {
+        updateMonth((cur) => ({ ...cur, entries: [...cur.entries, entry] }));
+        setFlashKey((k) => k + 1);
+      },
+    });
+  }
+
+  function focusPageForDate(targetDate: string, addedEntries: SalaryEntry[]) {
+    if (showAll || sortBy === 'amount_desc' || sortBy === 'amount_asc') return;
+    const dates = [...new Set([...filteredEntries, ...addedEntries].map((e) => e.date))].sort((a, b) =>
+      sortBy === 'date_asc' ? a.localeCompare(b) : b.localeCompare(a)
+    );
+    const idx = dates.indexOf(targetDate);
+    if (idx >= 0) setPage(Math.floor(idx / 5));
+  }
+
+  function applyPendingRecurring() {
+    if (!pendingRecurring.length) return;
+    const created: SalaryEntry[] = pendingRecurring.map((e) => ({
+      ...e,
+      id: uid(),
+      date: clampDateToMonth(monthKey, e.date),
+    }));
+    const createdIds = new Set(created.map((c) => c.id));
+    const sum = created.reduce((s, e) => s + e.amount, 0);
+    const newestDate = [...created].sort((a, b) => b.date.localeCompare(a.date))[0]?.date;
+    updateMonth((cur) => ({ ...cur, entries: [...cur.entries, ...created] }));
+    if (newestDate) {
+      setOpenDay(newestDate);
+      focusPageForDate(newestDate, created);
+    }
+    setRecurringExpanded(false);
+    setFlashKey((k) => k + 1);
+    notify(`Applied ${created.length} recurring ${created.length === 1 ? 'bill' : 'bills'}`);
+    onInsert?.(formatINR(sum), `${created.length} recurring added`);
+    setUndo({
+      label: `Applied ${created.length} monthly bills`,
+      action: () =>
+        updateMonth((cur) => ({ ...cur, entries: cur.entries.filter((e) => !createdIds.has(e.id)) })),
+    });
+  }
+
+  function applySingleRecurring(source: SalaryEntry) {
+    const created: SalaryEntry = {
+      ...source,
+      id: uid(),
+      date: clampDateToMonth(monthKey, source.date),
+    };
+    updateMonth((cur) => ({ ...cur, entries: [...cur.entries, created] }));
+    setOpenDay(created.date);
+    focusPageForDate(created.date, [created]);
+    setFlashKey((k) => k + 1);
+    notify(`Added ${created.category} (${formatINR(created.amount)})`);
+    onInsert?.(
+      created.kind === 'expense'
+        ? `-${formatINR(created.amount)}`
+        : created.kind === 'income'
+        ? `+${formatINR(created.amount)}`
+        : formatINR(created.amount),
+      created.category
+    );
+    setUndo({
+      label: `Added ${created.category}`,
+      action: () =>
+        updateMonth((cur) => ({ ...cur, entries: cur.entries.filter((e) => e.id !== created.id) })),
+    });
   }
 
   function copyPreviousMonth() {
@@ -406,28 +479,98 @@ export function SalaryTracker({
     const copied: SalaryEntry[] = prevEntries.map((e) => ({
       ...e,
       id: uid(),
-      date: `${monthKey}-${e.date.slice(8, 10)}`,
+      date: clampDateToMonth(monthKey, e.date),
     }));
+    const copiedIds = new Set(copied.map((c) => c.id));
+    const newestDate = [...copied].sort((a, b) => b.date.localeCompare(a.date))[0]?.date;
     updateMonth((cur) => ({ ...cur, entries: [...cur.entries, ...copied] }));
+    if (newestDate) {
+      setOpenDay(newestDate);
+      focusPageForDate(newestDate, copied);
+    }
+    setFlashKey((k) => k + 1);
     notify(`Copied ${copied.length} entries from ${formatMonthLabel(prevMonthKey)}`);
+    setUndo({
+      label: `Copied ${copied.length} entries`,
+      action: () =>
+        updateMonth((cur) => ({ ...cur, entries: cur.entries.filter((e) => !copiedIds.has(e.id)) })),
+    });
+  }
+
+  function clearMonthNow() {
+    setClearConfirm(false);
+    if (!monthData.entries.length) return;
+    const snapshot = monthData.entries;
+    updateMonth((cur) => ({ ...cur, entries: [] }));
+    notify('Wallet entries cleared', 'info');
+    setUndo({
+      label: 'Wallet entries restored',
+      action: () => updateMonth((cur) => ({ ...cur, entries: snapshot })),
+    });
+  }
+
+  function handleAddCategory(targetKind: 'expense' | 'saving' | 'income', name: string) {
+    setStore((prev) => ({
+      ...prev,
+      categories: { ...prev.categories, [targetKind]: [...prev.categories[targetKind], name] },
+    }));
+    notify(`Category "${name}" added`);
+  }
+
+  function handleDeleteCategory(targetKind: 'expense' | 'saving' | 'income', name: string) {
+    if (store.categories[targetKind].length <= 1) return;
+    setStore((prev) => ({
+      ...prev,
+      categories: {
+        ...prev.categories,
+        [targetKind]: prev.categories[targetKind].filter((c) => c !== name),
+      },
+    }));
+    notify(`Removed "${name}"`, 'info');
+  }
+
+  function handleAddAccount(name: string): boolean {
+    if (store.accounts.some((a) => a.toLowerCase() === name.toLowerCase())) {
+      notify('Account already exists', 'error');
+      return false;
+    }
+    setStore((prev) => ({ ...prev, accounts: [...prev.accounts, name] }));
+    notify(`Account "${name}" added`);
+    return true;
+  }
+
+  function handleRemoveAccount(name: string) {
+    setStore((prev) => ({ ...prev, accounts: prev.accounts.filter((a) => a !== name) }));
+    if (filterAccount === name) setFilterAccount('all');
+    notify(`Removed "${name}"`, 'info');
   }
 
   function exportLedgerCSV() {
-    const lines = [['Date', 'Type', 'Category', 'From Account', 'To Account', 'Amount', 'Note'].map(csvCell).join(',')];
+    const lines = [
+      ['Date', 'Type', 'Category', 'From Account', 'To Account', 'Amount', 'Note'].map(csvCell).join(','),
+    ];
     if (monthData.salary > 0) {
-      lines.push([`${monthKey}-01`, 'Salary', 'Monthly Salary', store.accounts[0] || 'Bank / UPI', '', monthData.salary, ''].map(csvCell).join(','));
+      lines.push(
+        [`${monthKey}-01`, 'Salary', 'Monthly Salary', store.accounts[0] || 'Bank / UPI', '', monthData.salary, '']
+          .map(csvCell)
+          .join(',')
+      );
     }
     for (const e of [...monthData.entries].sort((a, b) => a.date.localeCompare(b.date))) {
-      lines.push([e.date, e.kind, e.category, e.account || '', e.toAccount || '', e.amount, e.note || ''].map(csvCell).join(','));
+      lines.push(
+        [e.date, e.kind, e.category, e.account || '', e.toAccount || '', e.amount, e.note || '']
+          .map(csvCell)
+          .join(',')
+      );
     }
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `salary-ledger-${monthKey}.csv`;
+    a.download = `wallet-ledger-${monthKey}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    notify('Ledger CSV exported');
+    notify('Wallet CSV exported');
   }
 
   function exportWalletJSON() {
@@ -454,6 +597,7 @@ export function SalaryTracker({
           const parsed = JSON.parse(String(reader.result)) as SalaryStoreV2;
           if (!parsed || !parsed.months) throw new Error();
           setStore(parsed);
+          setFlashKey((k) => k + 1);
           notify('Wallet backup imported');
         } catch {
           notify('Invalid wallet backup file', 'error');
@@ -464,17 +608,95 @@ export function SalaryTracker({
     input.click();
   }
 
-  const catOptions = kind === 'transfer' ? [] : store.categories[kind];
+  function toggleCategoryFilter(cat: string) {
+    setFilterCategory((prev) => (prev === cat ? 'all' : cat));
+    ledgerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function toggleAccountFilter(acc: string) {
+    setFilterAccount((prev) => (prev === acc ? 'all' : acc));
+    ledgerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  const quickCards: Array<{
+    kind: EntryKind;
+    title: string;
+    sub: string;
+    icon: typeof TrendingDown;
+    iconBg: string;
+    subClass: string;
+  }> = [
+    {
+      kind: 'expense',
+      title: 'Expense',
+      sub: counts.expense > 0 ? `${formatINR(totalExpenses)} · ${counts.expense}` : 'Log spend',
+      icon: TrendingDown,
+      iconBg: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-red-400',
+      subClass: 'text-rose-600/90 dark:text-red-400',
+    },
+    {
+      kind: 'saving',
+      title: 'Saving',
+      sub: counts.saving > 0 ? `${formatINR(totalSavings)} · ${counts.saving}` : 'Add saving',
+      icon: PiggyBank,
+      iconBg: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+      subClass: 'text-emerald-600/90 dark:text-emerald-400',
+    },
+    {
+      kind: 'income',
+      title: 'Extra Income',
+      sub: counts.income > 0 ? `${formatINR(extraIncome)} · ${counts.income}` : 'Bonus / side',
+      icon: TrendingUp,
+      iconBg: 'bg-blue-50 text-blue-600 dark:bg-sky-500/15 dark:text-sky-300',
+      subClass: 'text-blue-600 dark:text-sky-400',
+    },
+    {
+      kind: 'transfer',
+      title: 'Transfer',
+      sub: counts.transfer > 0 ? `${formatINR(transferTotal)} · ${counts.transfer}` : 'Move funds',
+      icon: ArrowLeftRight,
+      iconBg: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+      subClass: 'text-amber-600/90 dark:text-amber-400',
+    },
+  ];
+
+  function jumpToReport() {
+    reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const PAGE_SIZE = 5;
+  const isDateGrouped = sortBy === 'date_desc' || sortBy === 'date_asc';
+  const totalListItems = isDateGrouped ? groupedByDate.length : filteredEntries.length;
+  const totalPages = Math.max(1, Math.ceil(totalListItems / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const visibleDayGroups = showAll
+    ? groupedByDate
+    : groupedByDate.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const visibleFlatEntries = showAll
+    ? filteredEntries
+    : filteredEntries.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const rangeStart = safePage * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(totalListItems, (safePage + 1) * PAGE_SIZE);
+  const unitLabel = isDateGrouped ? 'days' : 'entries';
 
   return (
     <div className="space-y-3">
-      {/* Overview Card */}
-      <section className="hero-card overflow-hidden rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-indigo-100/80 dark:border-indigo-500/20">
-          <div className="flex items-center gap-1.5">
-            <Wallet size={15} className="text-indigo-600 dark:text-indigo-400" />
-            <b className="text-xs">{formatMonthLabel(monthKey)} · Wallet</b>
+      {/* 1. Clean Hero Card (mirrors Daily Expenses) */}
+      <section
+        key={flashKey}
+        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card overflow-hidden rounded-2xl border backdrop-blur-lg ${
+          cashInHand < 0
+            ? 'border-rose-300/80 bg-gradient-to-br from-rose-50/90 to-white/80 shadow-sm dark:border-rose-500/35 dark:from-rose-950/50 dark:to-[#070b14]/80'
+            : 'border-blue-200/80 bg-gradient-to-br from-white/90 via-blue-50/75 to-sky-100/70 shadow-[0_8px_24px_-6px_rgba(37,99,235,0.16)] dark:border-blue-400/25 dark:from-[#081020]/85 dark:via-[#0b152a]/75 dark:to-[#071c33]/75 dark:shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)]'
+        }`}
+      >
+        {/* Top Salary Header */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-blue-200/60 dark:border-white/10">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Wallet size={14} className="text-blue-600 dark:text-sky-400 shrink-0" />
+            <b className="text-xs truncate text-slate-900 dark:text-white">{formatMonthLabel(monthKey)} · Wallet</b>
           </div>
+
           {editingSalary ? (
             <form
               onSubmit={(e) => {
@@ -482,6 +704,7 @@ export function SalaryTracker({
                 const val = Math.max(0, Number(salaryInput) || 0);
                 updateMonth((cur) => ({ ...cur, salary: val }));
                 setEditingSalary(false);
+                setFlashKey((k) => k + 1);
                 notify('Monthly salary updated');
               }}
               className="flex items-center gap-1"
@@ -496,10 +719,18 @@ export function SalaryTracker({
                 placeholder="Salary"
                 className="input-base !w-24 py-0.5 px-1.5 text-base sm:text-xs font-semibold"
               />
-              <button type="submit" className="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold">
+              <button
+                type="submit"
+                className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 text-white text-[11px] font-semibold"
+              >
                 Save
               </button>
-              <button type="button" onClick={() => setEditingSalary(false)} className="px-1 text-[11px] text-slate-500">
+              <button
+                type="button"
+                aria-label="Cancel salary edit"
+                onClick={() => setEditingSalary(false)}
+                className="px-1 text-slate-500 dark:text-slate-300"
+              >
                 <X size={13} />
               </button>
             </form>
@@ -510,7 +741,7 @@ export function SalaryTracker({
                 setSalaryInput(String(monthData.salary || ''));
                 setEditingSalary(true);
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:opacity-80 transition"
             >
               <span>Salary {formatINR(monthData.salary)}</span>
               <Pencil size={11} />
@@ -518,60 +749,48 @@ export function SalaryTracker({
           )}
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-indigo-500/20">
+        {/* 3 Clean KPI Numbers */}
+        <div className="grid grid-cols-3 divide-x divide-blue-200/60 dark:divide-white/10">
           <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Expenses</span>
-            <strong className="mt-0.5 block text-base text-rose-600 dark:text-red-400">
-              {formatINR(totalExpenses)}
-            </strong>
-          </div>
-          <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Saved</span>
-            <strong className="mt-0.5 block text-base text-emerald-600 dark:text-emerald-400">
-              {formatINR(totalSavings)}
-            </strong>
-          </div>
-          <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Balance</span>
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Balance</span>
             <strong
-              className={`mt-0.5 block text-base ${
+              className={`mt-0.5 block text-base tabular-nums ${
                 cashInHand < 0 ? 'text-rose-600 dark:text-red-400' : 'text-slate-950 dark:text-white'
               }`}
             >
-              {formatINR(cashInHand)}
+              {formatINR(animBalance)}
+            </strong>
+          </div>
+          <div className="px-2 py-3 text-center">
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Spent</span>
+            <strong className="mt-0.5 block text-base tabular-nums text-rose-600 dark:text-red-400">
+              {formatINR(animExpenses)}
+            </strong>
+          </div>
+          <div className="px-2 py-3 text-center">
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Saved</span>
+            <strong className="mt-0.5 block text-base tabular-nums text-emerald-600 dark:text-emerald-400">
+              {formatINR(animSavings)}
             </strong>
           </div>
         </div>
 
-        {/* Stacked Allocation Bar */}
-        <div className="h-2 bg-slate-100 dark:bg-slate-800/90 flex overflow-hidden">
-          <div className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-pink-500 dark:from-red-500 dark:to-rose-500 transition-all duration-500" style={{ width: `${expensePct}%` }} title="Expenses" />
-          <div className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style={{ width: `${savingPct}%` }} title="Savings" />
+        {/* Sleek Stacked Shimmer Bar */}
+        <div className="h-1.5 bg-blue-100/80 dark:bg-slate-800/90 flex overflow-hidden">
+          <div
+            className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-500"
+            style={{ width: `${expensePct}%` }}
+            title="Expenses"
+          />
+          <div
+            className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+            style={{ width: `${savingPct}%` }}
+            title="Savings"
+          />
         </div>
 
-        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-          <span>
-            Inflow <b className="text-slate-800 dark:text-slate-200">{formatINR(totalIncome)}</b>
-          </span>
-          <div className="flex items-center gap-3">
-            {totalIncome > 0 && (
-              <span>
-                Saved <b className="text-emerald-600 dark:text-emerald-400">{Math.round((totalSavings / totalIncome) * 100)}%</b>
-              </span>
-            )}
-            <button onClick={exportLedgerCSV} className="inline-flex items-center gap-1 font-medium text-indigo-600 dark:text-indigo-400">
-              <Download size={11} /> CSV
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Monthly Savings Goal */}
-      <section className="panel !py-2 !px-3">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-            <Target size={13} className="text-emerald-500" /> Savings Goal
-          </span>
+        {/* Clean Single-Line Footer (mirrors Budget / Proj line in Daily Expenses) */}
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
           {editingGoal ? (
             <form
               onSubmit={(e) => {
@@ -581,8 +800,9 @@ export function SalaryTracker({
                 setEditingGoal(false);
                 notify('Savings goal updated');
               }}
-              className="flex items-center gap-1"
+              className="flex items-center gap-1.5 w-full"
             >
+              <span className="shrink-0">Goal</span>
               <input
                 autoFocus
                 inputMode="decimal"
@@ -593,527 +813,705 @@ export function SalaryTracker({
                 placeholder="Target ₹"
                 className="input-base !w-24 py-0.5 px-1.5 text-base sm:text-xs font-semibold"
               />
-              <button type="submit" className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">
+              <button
+                type="submit"
+                className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold"
+              >
                 Save
               </button>
-              <button type="button" onClick={() => setEditingGoal(false)} className="px-1 text-slate-400">
-                <X size={13} />
+              <button type="button" onClick={() => setEditingGoal(false)} className="px-1.5 py-0.5 text-[11px]">
+                Cancel
               </button>
             </form>
           ) : (
-            <button
-              onClick={() => {
-                setGoalInput(String(goal || ''));
-                setEditingGoal(true);
-              }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-            >
-              <span>{goal > 0 ? `${formatINR(totalSavings)} / ${formatINR(goal)} (${goalPct}%)` : 'Set goal'}</span>
-              <Pencil size={11} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setGoalInput(String(goal || ''));
+                  setEditingGoal(true);
+                }}
+                className="inline-flex items-center gap-1 font-medium hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+              >
+                <Target size={11} className="text-emerald-500" />
+                <span>
+                  {goal > 0 ? (
+                    <>
+                      Goal <b className="text-slate-900 dark:text-white">{formatINR(goal)}</b> ({goalPct}%)
+                    </>
+                  ) : (
+                    'Set savings goal'
+                  )}
+                </span>
+                <Pencil size={10} />
+              </button>
+              <span className="truncate">
+                {isCurrentMonth && totalIncome > 0
+                  ? cashInHand >= 0
+                    ? `Safe ${formatINR(safeDaily)}/day`
+                    : `Over ${formatINR(Math.abs(cashInHand))}`
+                  : `Inflow ${formatINR(totalIncome)}`}
+              </span>
+            </>
           )}
         </div>
-        {goal > 0 && (
-          <div className="mt-1.5 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all" style={{ width: `${goalPct}%` }} />
-          </div>
-        )}
       </section>
 
-      {/* Account Balances Strip + Add Account */}
-      <div className="space-y-1.5">
-        <div className="flex gap-2 overflow-x-auto pb-0.5">
-          {accountSummary.map(([acc, s]) => {
-            const net = s.inflow - s.outflow;
-            return (
-              <div key={acc} className="panel !py-2 !px-3 shrink-0 min-w-[115px]">
-                <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
-                  <Landmark size={11} />
-                  <span>{acc}</span>
-                </div>
-                <b className={`block text-xs mt-0.5 tabular-nums ${net < 0 ? 'text-rose-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'}`}>
-                  {formatINR(net)}
-                </b>
-                <span className="block text-[10px] text-slate-400">Out {formatINR(s.outflow)}</span>
-              </div>
-            );
-          })}
+      {/* 2. Quick Add 2x2 Grid (mirrors Daily Expenses route cards) */}
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="glass-pill text-xs font-bold">Quick add</h2>
           <button
-            onClick={() => setAddingAccount((v) => !v)}
-            className="panel !py-2 !px-3 shrink-0 flex flex-col items-center justify-center text-[11px] font-medium text-indigo-600 dark:text-indigo-400 border-dashed"
+            type="button"
+            onClick={() => openAdd('expense')}
+            className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-sky-500/20 transition"
           >
-            <Plus size={14} />
-            <span>Account</span>
+            New entry
           </button>
         </div>
-        {addingAccount && (
-          <div className="flex gap-1.5">
-            <input
-              autoFocus
-              value={newAccInput}
-              onChange={(e) => setNewAccInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addAccount();
-                }
-              }}
-              placeholder="Account name (e.g. HDFC, GPay)…"
-              className="input-base flex-1 py-1 text-base sm:text-xs"
-            />
-            <button onClick={addAccount} className="px-3 py-1 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
-              Add
+        <div className="grid grid-cols-2 gap-2">
+          {quickCards.map((c, idx) => {
+            const Icon = c.icon;
+            return (
+              <button
+                key={c.kind}
+                type="button"
+                onClick={() => openAdd(c.kind)}
+                style={{ animationDelay: `${idx * 45}ms` }}
+                className="animate-item-in relative min-w-0 rounded-2xl border border-blue-200/75 bg-white/75 backdrop-blur-lg px-3 py-2.5 text-left shadow-[0_4px_14px_-2px_rgba(37,99,235,0.08)] hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(37,99,235,0.14)] hover:border-blue-400 active:scale-[0.98] dark:border-blue-400/20 dark:bg-[#070c18]/70 dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.65)] dark:hover:border-sky-400/45 transition-all duration-200 flex items-center gap-2.5"
+              >
+                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${c.iconBg}`}>
+                  <Icon size={15} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                    {c.title}
+                  </span>
+                  <span className={`block truncate text-[11px] font-medium ${c.subClass}`}>{c.sub}</span>
+                </div>
+                <Plus size={14} className="text-slate-400 dark:text-slate-400 shrink-0" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Smart Pending Recurring Banner (only shown when previous month has recurring bills not yet logged) */}
+      {pendingRecurring.length > 0 && (
+        <div className="animate-item-in overflow-hidden rounded-2xl border border-blue-200/80 dark:border-sky-500/30 bg-blue-50/75 backdrop-blur-md dark:bg-sky-950/30 text-xs">
+          <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setRecurringExpanded((v) => !v)}
+              aria-expanded={recurringExpanded}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left"
+            >
+              <Repeat size={14} className="text-blue-600 dark:text-sky-400 shrink-0" />
+              <div className="min-w-0">
+                <span className="block truncate font-semibold text-slate-900 dark:text-slate-100">
+                  {pendingRecurring.length} monthly {pendingRecurring.length === 1 ? 'bill' : 'bills'} ready (
+                  {formatINR(pendingRecurring.reduce((s, e) => s + e.amount, 0))})
+                </span>
+                <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                  {pendingRecurring.map((e) => e.category).join(' · ')} · tap to {recurringExpanded ? 'hide' : 'preview'}
+                </span>
+              </div>
             </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={applyPendingRecurring}
+                className="rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm active:scale-95 transition"
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss recurring bills"
+                onClick={() => updateMonth((cur) => ({ ...cur, dismissedRecurring: true }))}
+                className="p-1 text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white"
+              >
+                <X size={13} />
+              </button>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Quick Action Buttons */}
-      <div className="grid grid-cols-4 gap-1.5">
-        <button
-          onClick={() => openAdd('expense')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-red-400 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-red-400/40 active:scale-95 transition-all"
-        >
-          <TrendingDown size={14} /> Expense
-        </button>
-        <button
-          onClick={() => openAdd('saving')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:-translate-y-0.5 hover:border-emerald-300 dark:hover:border-emerald-500/40 active:scale-95 transition-all"
-        >
-          <PiggyBank size={14} /> Saving
-        </button>
-        <button
-          onClick={() => openAdd('income')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/40 active:scale-95 transition-all"
-        >
-          <TrendingUp size={14} /> Income
-        </button>
-        <button
-          onClick={() => openAdd('transfer')}
-          className="panel !p-2 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:-translate-y-0.5 hover:border-amber-300 dark:hover:border-amber-500/40 active:scale-95 transition-all"
-        >
-          <ArrowLeftRight size={14} /> Transfer
-        </button>
-      </div>
-
-      {/* Category Breakdown Toggle */}
-      {categoryBreakdown.length > 0 && (
-        <section className="panel !p-0 overflow-hidden">
-          <button
-            onClick={() => setShowBreakdown((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Tag size={13} className="text-indigo-500" /> Category Breakdown ({categoryBreakdown.length})
-            </span>
-            <span className="text-[11px] text-indigo-600 dark:text-indigo-400">{showBreakdown ? 'Hide' : 'View'}</span>
-          </button>
-          {showBreakdown && (
-            <div className="animate-accordion px-3 pb-3 pt-1 space-y-2 border-t border-indigo-100/70 dark:border-indigo-500/20">
-              {categoryBreakdown.map((item, idx) => {
-                const denom = Math.max(totalIncome, totalExpenses + totalSavings, 1);
-                const pct = Math.min(100, Math.round((item.total / denom) * 100));
+          {recurringExpanded && (
+            <div className="animate-accordion border-t border-blue-200/60 dark:border-sky-500/20 divide-y divide-blue-100/80 dark:divide-white/10 bg-white/75 dark:bg-black/25">
+              {pendingRecurring.map((item) => {
+                const meta = KIND_META[item.kind];
                 return (
-                  <div key={`${item.kind}-${item.category}`}>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-700 dark:text-slate-300">
-                        {item.category}{' '}
-                        <span className="text-[10px] text-slate-400">({item.kind})</span>
+                  <div key={item.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-slate-900 dark:text-slate-100">
+                        {item.category}
                       </span>
-                      <b className="tabular-nums">
-                        {formatINR(item.total)} <span className="text-[10px] font-normal text-slate-400">({pct}%)</span>
-                      </b>
+                      <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                        {shortDayLabel(clampDateToMonth(monthKey, item.date))} · {item.account}
+                        {item.note ? ` · ${item.note}` : ''}
+                      </span>
                     </div>
-                    <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className={`animate-bar-right h-full rounded-full ${item.kind === 'saving' ? 'bg-emerald-500' : 'bg-rose-500 dark:bg-red-500/90'}`}
-                        style={{ width: `${pct}%`, animationDelay: `${idx * 35}ms` }}
-                      />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <b className={`tabular-nums ${meta.textClass}`}>
+                        {meta.sign}
+                        {formatINR(item.amount)}
+                      </b>
+                      <button
+                        type="button"
+                        onClick={() => applySingleRecurring(item)}
+                        className="rounded-lg border border-blue-200 dark:border-sky-500/35 bg-white dark:bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-sky-500/15 transition"
+                      >
+                        + Add
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </section>
+        </div>
       )}
 
-      {/* Search & Multi-Filter */}
-      <div className="space-y-2">
-        <div className="flex gap-1.5">
-          <div className="relative flex-1">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      {/* 4. Clean 1-Row Search + Collapsible Filter Drawer */}
+      <div ref={ledgerTopRef} className="space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search size={15} className="pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search category, note, amount, account, date"
-              className="input-base pl-8 pr-7 py-1.5 text-xs"
+              placeholder="Search category, account or note"
+              className="input-base pl-9 pr-7"
             />
             {query && (
               <button
+                type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="z-10 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 dark:text-slate-300"
               >
                 <X size={13} />
               </button>
             )}
           </div>
-          {prevMonthKey && (store.months[prevMonthKey]?.entries.length || 0) > 0 && (
-            <button
-              onClick={copyPreviousMonth}
-              title="Copy previous month entries"
-              className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/30 px-2.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300"
-            >
-              <Copy size={12} /> Copy prev
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto">
-          {(['all', 'expense', 'saving', 'income', 'transfer'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilterKind(f)}
-              className={`chip !min-h-[30px] px-3 capitalize ${
-                filterKind === f
-                  ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold'
-                  : ''
-              }`}
-            >
-              {f === 'all' ? 'All' : f === 'expense' ? 'Expenses' : f === 'saving' ? 'Savings' : f === 'income' ? 'Income' : 'Transfers'}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          <select
-            aria-label="Filter by account"
-            value={filterAccount}
-            onChange={(e) => setFilterAccount(e.target.value)}
-            className="input-base py-1 px-2 text-[11px]"
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
+            className={`h-[40px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+              filtersOpen || activeFilterCount > 0
+                ? 'border-blue-300 bg-blue-50/85 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
+                : 'border-blue-200/75 bg-white/75 backdrop-blur-lg text-slate-700 dark:border-blue-400/20 dark:bg-[#070c18]/70 dark:text-slate-200'
+            }`}
           >
-            <option value="all">All Accounts</option>
-            {store.accounts.map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by category"
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="input-base py-1 px-2 text-[11px]"
-          >
-            <option value="all">All Categories</option>
-            {usedCategories.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Sort entries"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="input-base py-1 px-2 text-[11px]"
-          >
-            <option value="date_desc">Newest first</option>
-            <option value="date_asc">Oldest first</option>
-            <option value="amount_desc">Highest ₹</option>
-            <option value="amount_asc">Lowest ₹</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Clean Grouped Ledger */}
-      <section className="panel !p-0 overflow-hidden">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-indigo-100/80 dark:border-indigo-500/20 bg-indigo-50/30 dark:bg-indigo-950/20 text-[11px]">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">
-            {filteredEntries.length} {filteredEntries.length === 1 ? 'record' : 'records'}
-            {filteredEntries.length > 0 && (
-              <span className="ml-1.5 font-normal text-slate-500 dark:text-slate-400">
-                · Net <b className={filteredTotal < 0 ? 'text-rose-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>{formatINR(filteredTotal)}</b>
+            <SlidersHorizontal size={14} />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-blue-600 dark:bg-sky-500 text-white text-[10px] flex items-center justify-center">
+                {activeFilterCount}
               </span>
             )}
-          </span>
-          <div className="flex items-center gap-2">
-            {hasActiveFilters && (
-              <button
-                onClick={() => {
-                  setFilterKind('all');
-                  setFilterAccount('all');
-                  setFilterCategory('all');
-                  setQuery('');
-                }}
-                className="font-medium text-indigo-600 dark:text-indigo-400"
-              >
-                Reset
-              </button>
-            )}
-            {monthData.entries.length > 0 && (
-              <button onClick={clearMonthEntries} className="font-medium text-rose-500 dark:text-red-400 hover:text-rose-600">
-                Clear all
-              </button>
-            )}
-          </div>
+          </button>
         </div>
-        {filteredEntries.length === 0 ? (
-          <p className="p-6 text-center text-xs text-slate-400">
+
+        {filtersOpen && (
+          <div className="animate-accordion panel !p-2.5 space-y-2 text-[11px]">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Type:</span>
+              {(['all', 'expense', 'saving', 'income', 'transfer'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilterKind(k)}
+                  className={`chip !min-h-[28px] px-2.5 ${
+                    filterKind === k
+                      ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                      : ''
+                  }`}
+                >
+                  {k === 'all' ? 'All' : KIND_META[k].plural}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Account:</span>
+              <button
+                type="button"
+                onClick={() => setFilterAccount('all')}
+                className={`chip !min-h-[28px] px-2.5 ${
+                  filterAccount === 'all'
+                    ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                    : ''
+                }`}
+              >
+                All
+              </button>
+              {store.accounts.map((acc) => (
+                <button
+                  key={acc}
+                  type="button"
+                  onClick={() => setFilterAccount(acc)}
+                  className={`chip !min-h-[28px] px-2.5 ${
+                    filterAccount === acc
+                      ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                      : ''
+                  }`}
+                >
+                  {acc}
+                </button>
+              ))}
+            </div>
+
+            {usedCategories.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto">
+                <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Category:</span>
+                <button
+                  type="button"
+                  onClick={() => setFilterCategory('all')}
+                  className={`chip !min-h-[28px] px-2.5 ${
+                    filterCategory === 'all'
+                      ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                      : ''
+                  }`}
+                >
+                  All
+                </button>
+                {usedCategories.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setFilterCategory(c)}
+                    className={`chip !min-h-[28px] px-2.5 ${
+                      filterCategory === c
+                        ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                        : ''
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-blue-100/80 dark:border-white/10">
+              <div className="flex items-center gap-1 overflow-x-auto">
+                <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Sort:</span>
+                {(
+                  [
+                    ['date_desc', 'Newest'],
+                    ['date_asc', 'Oldest'],
+                    ['amount_desc', 'Highest ₹'],
+                    ['amount_asc', 'Lowest ₹'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSortBy(id)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                      sortBy === id
+                        ? 'bg-blue-600 text-white dark:bg-sky-500'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-blue-50/70 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="shrink-0 font-semibold text-rose-500 dark:text-red-400 hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {hasActiveFilters && !filtersOpen && (
+          <div className="glass-bar">
+            <span>
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'match' : 'matches'} · Net{' '}
+              <b className={filteredNet < 0 ? 'text-rose-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
+                {formatINR(filteredNet)}
+              </b>
+            </span>
+            <button type="button" onClick={resetFilters} className="font-semibold text-blue-600 dark:text-sky-400">
+              Clear filters
+            </button>
+          </div>
+        )}
+        {totalListItems > PAGE_SIZE && (
+          <div className="glass-bar">
+            <span>
+              {showAll ? (
+                <>
+                  All {totalListItems} {unitLabel} ·{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAll(false);
+                      setPage(0);
+                    }}
+                    className="font-semibold text-blue-600 dark:text-sky-400"
+                  >
+                    Show {PAGE_SIZE}/page
+                  </button>
+                </>
+              ) : (
+                <>
+                  {rangeStart}–{rangeEnd} of {totalListItems} {unitLabel}
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={jumpToReport}
+              className="inline-flex items-center gap-0.5 font-semibold text-blue-600 dark:text-sky-400 hover:underline"
+            >
+              <ArrowDown size={11} /> Report
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 5. Clean Collapsible Day Accordions (mirrors Daily Expenses) */}
+      {filteredEntries.length === 0 ? (
+        <section className="flex min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-blue-200/80 bg-white/60 backdrop-blur-md px-5 text-center dark:border-blue-400/20 dark:bg-[#070c18]/50">
+          <div className="animate-gentle-bob mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-sky-500/15 dark:text-sky-400">
+            <Wallet size={22} />
+          </div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            {hasActiveFilters ? 'No matching entries' : 'No wallet entries yet'}
+          </h3>
+          <p className="mt-1 max-w-[230px] text-xs leading-5 text-slate-600 dark:text-slate-300">
             {hasActiveFilters
-              ? 'No matching records for these filters.'
-              : 'Set your salary above and log where your expenses, savings & transfers go.'}
+              ? 'Try adjusting your search or active filters.'
+              : 'Set your salary above and log expenses, savings, or transfers.'}
           </p>
-        ) : (
-          <div key={`${filterKind}-${filterAccount}-${filterCategory}-${sortBy}`}>
-            {groupedByDate.map(([d, dayItems], idx) => {
-              const dayLabel = `${Number(d.slice(8))} ${MONTH_NAMES[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
-              const weekday = new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
-              const dayOut = dayItems.filter((x) => x.kind === 'expense' || x.kind === 'saving').reduce((s, x) => s + x.amount, 0);
-              return (
-                <div key={d} style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }} className="animate-item-in border-b border-indigo-100/70 dark:border-indigo-500/15 last:border-0">
-                  <div className="flex items-center justify-between px-3 py-1 bg-slate-50/80 dark:bg-[#0b1120]/60 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                    <span>{dayLabel} · {weekday}</span>
-                    {dayOut > 0 && <span>Out {formatINR(dayOut)}</span>}
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-3 min-h-[38px] rounded-xl border border-blue-200 dark:border-sky-500/30 px-4 text-xs font-semibold text-blue-600 dark:text-sky-400"
+            >
+              Reset filters
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAdd('expense')}
+              className="mt-3 min-h-[40px] rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 px-4 text-sm font-semibold text-white shadow-md shadow-blue-500/25"
+            >
+              Add first entry
+            </button>
+          )}
+        </section>
+      ) : isDateGrouped ? (
+        <div key={`wal-pg-${safePage}-${showAll}`} className="space-y-2">
+          {visibleDayGroups.map(([date, dayItems], idx) => {
+            const isOpen = openDay === date;
+            const summaryCats = [...new Set(dayItems.map((e) => (e.kind === 'transfer' ? `${e.account}→${e.toAccount}` : e.category)))];
+            const net = dayNetDisplay(dayItems);
+            const hasRecurring = dayItems.some((e) => e.recurring);
+            return (
+              <section
+                key={date}
+                style={{ animationDelay: `${Math.min(idx * 25, 160)}ms` }}
+                className="animate-item-in overflow-hidden rounded-2xl border border-blue-200/75 bg-white/75 backdrop-blur-lg shadow-[0_4px_14px_-4px_rgba(37,99,235,0.08)] dark:border-blue-400/20 dark:bg-[#070c18]/70 dark:shadow-[0_6px_22px_-4px_rgba(0,0,0,0.65)] transition-all"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenDay(isOpen ? null : date)}
+                  aria-expanded={isOpen}
+                  className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left"
+                >
+                  <div className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-blue-50/90 text-blue-700 dark:bg-sky-500/15 dark:text-sky-300">
+                    <span className="text-[10px] uppercase text-blue-600 dark:text-sky-400">
+                      {MONTH_NAMES[Number(date.slice(5, 7)) - 1]?.slice(0, 3)}
+                    </span>
+                    <b className="text-sm leading-none">{Number(date.slice(8))}</b>
                   </div>
-                  <div className="divide-y divide-indigo-100/50 dark:divide-indigo-500/10">
-                    {dayItems.map((e) => (
-                      <div key={e.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                                e.kind === 'expense'
-                                  ? 'bg-rose-500 dark:bg-red-500/90'
-                                  : e.kind === 'saving'
-                                  ? 'bg-emerald-500'
-                                  : e.kind === 'transfer'
-                                  ? 'bg-amber-500'
-                                  : 'bg-indigo-500'
-                              }`}
-                            />
-                            <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                              {e.kind === 'transfer' ? `${e.account} → ${e.toAccount}` : e.category}
-                            </span>
-                            {e.kind !== 'transfer' && (
-                              <span className="rounded bg-slate-100 dark:bg-indigo-950/50 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-indigo-300 shrink-0">
-                                {e.account || 'Bank / UPI'}
-                              </span>
-                            )}
-                          </div>
-                          {e.note && <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate pl-3.5 mt-0.5">{e.note}</p>}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <b
-                            className={`tabular-nums ${
-                              e.kind === 'expense'
-                                ? 'text-rose-600 dark:text-red-400'
-                                : e.kind === 'saving'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : e.kind === 'transfer'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-indigo-600 dark:text-indigo-400'
-                            }`}
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-slate-800 dark:text-slate-100">
+                      {summaryCats.join(' · ')}
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      <span>
+                        {dayItems.length} {dayItems.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                      {hasRecurring && (
+                        <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-sky-400">
+                          · <Repeat size={10} />
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <b className={`text-sm tabular-nums ${net.className}`}>{net.text}</b>
+                    <ChevronDown
+                      size={14}
+                      className={`text-slate-500 dark:text-slate-300 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="animate-accordion border-t border-slate-100 dark:border-white/10">
+                    {dayItems.map((e) => {
+                      const meta = KIND_META[e.kind];
+                      return (
+                        <div
+                          key={e.id}
+                          className="flex min-h-[52px] items-center gap-2.5 border-b px-3 py-2 last:border-0 border-slate-100 dark:border-white/5"
+                        >
+                          <KindBadgeIcon kind={e.kind} />
+                          <button
+                            type="button"
+                            className="min-w-0 flex-1 text-left"
+                            onClick={() => openAdd(e.kind, e)}
                           >
-                            {e.kind === 'expense' ? '-' : e.kind === 'income' ? '+' : ''}
+                            <span className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                              <span className="truncate">
+                                {e.kind === 'transfer' ? `${e.account} → ${e.toAccount}` : e.category}
+                              </span>
+                              {e.recurring && (
+                                <Repeat size={11} className="shrink-0 text-blue-600 dark:text-sky-400" />
+                              )}
+                            </span>
+                            <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
+                              {e.kind !== 'transfer' ? e.account || 'Bank / UPI' : 'Transfer'}
+                              {e.note ? ` · ${e.note}` : ''}
+                            </span>
+                          </button>
+                          <b className={`ml-1 text-sm tabular-nums shrink-0 ${meta.textClass}`}>
+                            {meta.sign}
                             {formatINR(e.amount)}
                           </b>
                           <button
+                            type="button"
                             aria-label="Edit entry"
                             onClick={() => openAdd(e.kind, e)}
-                            className="p-1 text-slate-500 hover:text-indigo-600 rounded"
+                            className="icon-btn !min-h-[34px] !min-w-[34px] text-slate-600 dark:text-slate-300 hover:text-blue-600"
                           >
-                            <Pencil size={13} />
+                            <Pencil size={14} />
                           </button>
-                          <button
-                            aria-label="Delete entry"
-                            onClick={() => removeEntry(e.id)}
-                            className="p-1 text-rose-500 dark:text-red-400 hover:bg-rose-50 dark:hover:bg-red-950/30 rounded"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Wallet JSON Backup / Restore */}
-      <div className="flex items-center justify-end gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-        <button onClick={exportWalletJSON} className="inline-flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400">
-          <Download size={12} /> Backup JSON
-        </button>
-        <span>·</span>
-        <button onClick={importWalletJSON} className="inline-flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400">
-          <Upload size={12} /> Restore JSON
-        </button>
-      </div>
-
-      {/* Add / Edit Sheet */}
-      {sheetOpen && (
-        <div className="fixed inset-0 z-50">
-          <button className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-label="Close" onClick={() => setSheetOpen(false)} />
-          <div
-            style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
-            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-white/10 shrink-0">
-              <b className="text-sm">
-                {editingEntry ? 'Edit' : 'Add'} {kind === 'expense' ? 'Expense' : kind === 'saving' ? 'Saving' : kind === 'transfer' ? 'Transfer' : 'Income'}
-              </b>
-              <button className="icon-btn !min-h-[32px] !min-w-[32px]" onClick={() => setSheetOpen(false)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto px-3 py-2 space-y-2 flex-1">
-              {kind !== 'transfer' ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    {catOptions.map((c) => (
-                      <span
-                        key={c}
-                        className={`shrink-0 inline-flex items-center rounded-xl border text-xs transition ${
-                          category === c
-                            ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
-                            : 'border-indigo-100 dark:border-white/15 bg-slate-50 dark:bg-[#070709] text-slate-700 dark:text-zinc-300'
-                        }`}
-                      >
-                        <button type="button" onClick={() => setCategory(c)} className="px-2.5 py-1">
-                          {c}
-                        </button>
-                        {catOptions.length > 1 && (
                           <button
                             type="button"
-                            aria-label={`Delete ${c}`}
-                            onClick={() => deleteCategory(c)}
-                            className="pr-1.5 text-slate-400 hover:text-rose-500"
+                            aria-label="Delete entry"
+                            onClick={() => removeEntry(e)}
+                            className="icon-btn !min-h-[34px] !min-w-[34px] text-rose-500 dark:text-red-400"
                           >
-                            <X size={11} />
+                            <Trash2 size={14} />
                           </button>
-                        )}
-                      </span>
-                    ))}
+                        </div>
+                      );
+                    })}
                     <button
                       type="button"
-                      onClick={() => setAddingCat((v) => !v)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-dashed border-cyan-400 dark:border-cyan-500/40 px-2.5 py-1 text-xs font-medium text-cyan-600 dark:text-cyan-400"
+                      onClick={() => openAdd('expense', undefined, date)}
+                      className="flex w-full items-center justify-center gap-1 py-2 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:bg-blue-50/60 dark:hover:bg-white/5 border-t border-blue-100/80 dark:border-white/10 transition"
                     >
-                      <Plus size={12} /> New
+                      <Plus size={14} />
+                      Add entry for {shortDayLabel(date)}
                     </button>
                   </div>
-                  {addingCat && (
-                    <div className="flex gap-1.5">
-                      <input
-                        autoFocus
-                        value={newCatInput}
-                        onChange={(e) => setNewCatInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addCustomCategory();
-                          }
-                        }}
-                        placeholder="New category name…"
-                        className="input-base flex-1 py-1 text-base sm:text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={addCustomCategory}
-                        className="px-3 py-1 rounded-xl bg-cyan-600 text-white text-xs font-semibold"
-                      >
-                        Add
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  <div>
-                    <span className="block text-[11px] text-slate-400 mb-1">From</span>
-                    <select value={account} onChange={(e) => setAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                      {store.accounts.map((a) => (
-                        <option key={a} value={a}>{a}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <span className="block text-[11px] text-slate-400 mb-1">To</span>
-                    <select value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                      {store.accounts.map((a) => (
-                        <option key={a} value={a}>{a}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {kind !== 'transfer' && (
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  <span className="text-[11px] text-slate-400 shrink-0">Account:</span>
-                  {store.accounts.map((acc) => (
-                    <button
-                      key={acc}
-                      type="button"
-                      onClick={() => setAccount(acc)}
-                      className={`chip !min-h-[30px] px-2.5 ${
-                        account === acc
-                          ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
-                          : ''
-                      }`}
-                    >
-                      {acc}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid grid-cols-[1fr_132px] gap-1.5">
-                <input
-                  autoFocus={!addingCat}
-                  inputMode="decimal"
-                  type="number"
-                  min="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      saveEntry();
-                    }
-                  }}
-                  placeholder="₹ Amount"
-                  className="input-base text-base font-semibold py-1.5"
-                />
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="input-base text-base sm:text-sm py-1.5 px-2"
-                />
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        /* Flat Amount-Sorted View when user sorts by Highest/Lowest */
+        <section key={`wal-flat-${safePage}-${showAll}`} className="panel !p-0 overflow-hidden divide-y divide-blue-100/80 dark:divide-white/10">
+          {visibleFlatEntries.map((e, idx) => {
+            const meta = KIND_META[e.kind];
+            return (
+              <div
+                key={e.id}
+                style={{ animationDelay: `${Math.min(idx * 20, 140)}ms` }}
+                className="animate-item-in flex items-center gap-2.5 px-3 py-2.5"
+              >
+                <KindBadgeIcon kind={e.kind} />
+                <button
+                  type="button"
+                  onClick={() => openAdd(e.kind, e)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {e.kind === 'transfer' ? `${e.account} → ${e.toAccount}` : e.category}
+                  </span>
+                  <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
+                    {shortDayLabel(e.date)} · {e.kind !== 'transfer' ? e.account : 'Transfer'}
+                    {e.note ? ` · ${e.note}` : ''}
+                  </span>
+                </button>
+                <b className={`text-sm tabular-nums shrink-0 ${meta.textClass}`}>
+                  {meta.sign}
+                  {formatINR(e.amount)}
+                </b>
+                <button
+                  type="button"
+                  aria-label="Edit entry"
+                  onClick={() => openAdd(e.kind, e)}
+                  className="icon-btn !min-h-[34px] !min-w-[34px] text-slate-600 dark:text-slate-300 hover:text-blue-600"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Delete entry"
+                  onClick={() => removeEntry(e)}
+                  className="icon-btn !min-h-[34px] !min-w-[34px] text-rose-500 dark:text-red-400"
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
+            );
+          })}
+        </section>
+      )}
 
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    saveEntry();
-                  }
-                }}
-                placeholder="Note / details (optional)"
-                className="input-base text-base sm:text-sm py-1.5"
-              />
-            </div>
+      <LedgerPagination
+        page={safePage}
+        totalItems={totalListItems}
+        pageSize={PAGE_SIZE}
+        showAll={showAll}
+        unitLabel={unitLabel}
+        onPageChange={(next) => {
+          setPage(next);
+          ledgerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }}
+        onToggleShowAll={() => {
+          setShowAll((v) => !v);
+          setPage(0);
+        }}
+        onJumpToReport={jumpToReport}
+      />
 
-            <div className="px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
+      <div className="flex justify-center">
+        <p className="glass-pill text-[11px] font-medium text-slate-700 dark:text-slate-200">
+          {monthData.entries.length} {monthData.entries.length === 1 ? 'entry' : 'entries'} ·{' '}
+          {formatINR(totalExpenses)} spent · {formatINR(totalSavings)} saved
+        </p>
+      </div>
+
+      {/* 6. Clean Report at the Bottom */}
+      <div ref={reportRef}>
+        <WalletReport
+          monthKey={monthKey}
+          salary={monthData.salary}
+          extraIncome={extraIncome}
+          totalIncome={totalIncome}
+          totalExpenses={totalExpenses}
+          totalSavings={totalSavings}
+          cashInHand={cashInHand}
+          savingsGoal={goal}
+          entries={monthData.entries}
+          categoryBreakdown={categoryBreakdown}
+          accountSummary={accountSummary}
+          activeCategoryFilter={filterCategory}
+          activeAccountFilter={filterAccount}
+          hasPrevEntries={Boolean(prevMonthKey && (store.months[prevMonthKey]?.entries.length || 0) > 0)}
+          prevMonthLabel={prevMonthKey ? formatMonthLabel(prevMonthKey) : ''}
+          onToggleCategoryFilter={toggleCategoryFilter}
+          onToggleAccountFilter={toggleAccountFilter}
+          onEditGoal={() => {
+            setGoalInput(String(goal || ''));
+            setEditingGoal(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onAddAccount={handleAddAccount}
+          onRemoveAccount={handleRemoveAccount}
+          onExportCSV={exportLedgerCSV}
+          onCopyPrevious={copyPreviousMonth}
+          onBackupJSON={exportWalletJSON}
+          onRestoreJSON={importWalletJSON}
+          onClearMonth={() => setClearConfirm(true)}
+        />
+      </div>
+
+      {/* Floating + Action Button (mirrors Daily Expenses) */}
+      <button
+        type="button"
+        onClick={() => openAdd('expense')}
+        aria-label="Add wallet entry"
+        className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 active:scale-90 text-white shadow-lg shadow-blue-500/35 flex items-center justify-center transition-all duration-200"
+      >
+        <Plus size={24} className="transition-transform duration-200 group-hover:rotate-90" />
+      </button>
+
+      {/* Add / Edit Bottom Sheet */}
+      {sheetOpen && (
+        <WalletEntrySheet
+          monthKey={monthKey}
+          initialKind={sheetKind}
+          initialDate={sheetDate}
+          editingEntry={editingEntry}
+          categories={store.categories}
+          accounts={store.accounts}
+          onClose={() => {
+            setSheetOpen(false);
+            setEditingEntry(null);
+          }}
+          onSave={handleSaveEntry}
+          onAddCategory={handleAddCategory}
+          onDeleteCategory={handleDeleteCategory}
+          onAddAccount={handleAddAccount}
+          notify={notify}
+          uidFn={uid}
+        />
+      )}
+
+      {/* Undo Bar */}
+      {undo && (
+        <div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg whitespace-nowrap">
+          <span className="max-w-[180px] truncate">{undo.label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              undo.action();
+              setUndo(null);
+            }}
+            className="font-bold flex items-center gap-1 text-blue-400"
+          >
+            <Undo2 size={14} /> Undo
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setUndo(null)}
+            className="text-gray-400 hover:text-white"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Clear Month Confirmation */}
+      {clearConfirm && (
+        <div className="animate-fade-in fixed inset-0 z-[70] bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3">
+          <div className="animate-pop-in bg-white dark:bg-[#0a0a0c] border border-slate-200 dark:border-white/15 rounded-2xl p-4 w-full max-w-sm shadow-2xl">
+            <b className="text-sm">Clear {formatMonthLabel(monthKey)} wallet entries?</b>
+            <p className="text-xs text-gray-500 my-2">Entries can be restored right away with Undo.</p>
+            <div className="flex gap-2">
               <button
                 type="button"
-                onClick={saveEntry}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1 shadow-md shadow-cyan-500/20"
+                onClick={() => setClearConfirm(false)}
+                className="flex-1 py-2 border dark:border-white/15 rounded-xl active:scale-95 transition"
               >
-                <Plus size={16} /> Save
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={clearMonthNow}
+                className="flex-1 py-2 rounded-xl bg-red-600 text-white active:scale-95 transition"
+              >
+                Clear
               </button>
             </div>
           </div>

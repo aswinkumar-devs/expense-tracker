@@ -1,0 +1,309 @@
+{
+  "categories": {
+    "expense": [
+      "Rent",
+      "Food",
+      "Bills",
+      "Groceries",
+      "Shopping",
+      "EMI",
+      "Medical",
+      "Other"
+    ],
+    "saving": [
+      "Bank Savings",
+      "SIP / Mutual Fund",
+      "RD / FD",
+      "Emergency Fund",
+      "Gold",
+      "Other"
+    ],
+    "income": [
+      "Bonus",
+      "Freelance",
+      "Cashback",
+      "Other"
+    ]
+  },
+  "accounts": [
+    "Bank / UPI",
+    "Cash",
+    "Card"
+  ],
+  "months": {
+    "2026-11": {
+      "salary": 55000,
+      "savingsGoal": 15000,
+      "entries": [
+        {
+          "id": "wal-192",
+          "date": "2026-11-01",
+          "kind": "transfer",
+          "category": "Transfer",
+          "account": "Bank / UPI",
+          "toAccount": "Cash",
+          "amount": 3000,
+          "note": "Monthly ATM withdrawal"
+        },
+        {
+          "id": "wal-193",
+          "date": "2026-11-02",
+          "kind": "expense",
+          "category": "Rent",
+          "account": "Bank / UPI",
+          "amount": 12000,
+          "note": "November house rent",
+          "recurring": true
+        },
+        {
+          "id": "wal-194",
+          "date": "2026-11-04",
+          "kind": "expense",
+          "category": "Groceries",
+          "account": "Bank / UPI",
+          "amount": 2450,
+          "note": "Provisions & grains"
+        },
+        {
+          "id": "wal-195",
+          "date": "2026-11-05",
+          "kind": "saving",
+          "category": "SIP / Mutual Fund",
+          "account": "Bank / UPI",
+          "amount": 8000,
+          "note": "Nifty 50 Index SIP",
+          "recurring": true
+        },
+        {
+          "id": "wal-196",
+          "date": "2026-11-05",
+          "kind": "expense",
+          "category": "Bills",
+          "account": "Bank / UPI",
+          "amount": 899,
+          "note": "Fiber WiFi",
+          "recurring": true
+        },
+        {
+          "id": "wal-197",
+          "date": "2026-11-08",
+          "kind": "expense",
+          "category": "EMI",
+          "account": "Bank / UPI",
+          "amount": 3450,
+          "note": "Bike EMI",
+          "recurring": true
+        },
+        {
+          "id": "wal-198",
+          "date": "2026-11-10",
+          "kind": "saving",
+          "category": "Emergency Fund",
+          "account": "Bank / UPI",
+          "amount": 5000,
+          "note": "Safety buffer",
+          "recurring": true
+        },
+        {
+          "id": "wal-199",
+          "date": "2026-11-12",
+          "kind": "expense",
+          "category": "Food",
+          "account": "Cash",
+          "amount": 680,
+          "note": "Dinner out"
+        },
+        {
+          "id": "wal-200",
+          "date": "2026-11-14",
+          "kind": "income",
+          "category": "Freelance",
+          "account": "Bank / UPI",
+          "amount": 6500,
+          "note": "Landing page work"
+        },
+        {
+          "id": "wal-201",
+          "date": "2026-11-16",
+          "kind": "expense",
+          "category": "Shopping",
+          "account": "Card",
+          "amount": 3200,
+          "note": "Running shoes"
+        },
+        {
+          "id": "wal-202",
+          "date": "2026-11-19",
+          "kind": "expense",
+          "category": "Bills",
+          "account": "Bank / UPI",
+          "amount": 1280,
+          "note": "Electricity bill"
+        },
+        {
+          "id": "wal-203",
+          "date": "2026-11-22",
+          "kind": "saving",
+          "category": "Gold",
+          "account": "Bank / UPI",
+          "amount": 2500,
+          "note": "Digital gold SIP"
+        },
+        {
+          "id": "wal-204",
+          "date": "2026-11-24",
+          "kind": "expense",
+          "category": "Medical",
+          "account": "Cash",
+          "amount": 540,
+          "note": "Dental checkup"
+        },
+        {
+          "id": "wal-205",
+          "date": "2026-11-27",
+          "kind": "income",
+          "category": "Cashback",
+          "account": "Card",
+          "amount": 240,
+          "note": "Card reward credit"
+        },
+        {
+          "id": "wal-206",
+          "date": "2026-11-29",
+          "kind": "expense",
+          "category": "Groceries",
+          "account": "Cash",
+          "amount": 980,
+          "note": "Fruits & veggies"
+        }
+      ]
+    },
+    "2026-12": {
+      "salary": 55000,
+      "savingsGoal": 15000,
+      "entries": [
+        {
+          "id": "wal-207",
+          "date": "2026-12-01",
+          "kind": "expense",
+          "category": "Rent",
+          "account": "Bank / UPI",
+          "amount": 12000,
+          "note": "December house rent",
+          "recurring": true
+        },
+        {
+          "id": "wal-208",
+          "date": "2026-12-01",
+          "kind": "transfer",
+          "category": "Transfer",
+          "account": "Bank / UPI",
+          "toAccount": "Cash",
+          "amount": 2500,
+          "note": "ATM cash withdrawal"
+        },
+        {
+          "id": "wal-209",
+          "date": "2026-12-02",
+          "kind": "expense",
+          "category": "Groceries",
+          "account": "Bank / UPI",
+          "amount": 1850,
+          "note": "Monthly provisions & oil"
+        },
+        {
+          "id": "wal-210",
+          "date": "2026-12-03",
+          "kind": "expense",
+          "category": "Bills",
+          "account": "Bank / UPI",
+          "amount": 1420,
+          "note": "EB bill & mobile recharge"
+        },
+        {
+          "id": "wal-211",
+          "date": "2026-12-04",
+          "kind": "expense",
+          "category": "Food",
+          "account": "Cash",
+          "amount": 380,
+          "note": "Team lunch"
+        },
+        {
+          "id": "wal-212",
+          "date": "2026-12-05",
+          "kind": "saving",
+          "category": "SIP / Mutual Fund",
+          "account": "Bank / UPI",
+          "amount": 8000,
+          "note": "Nifty 50 Index SIP",
+          "recurring": true
+        },
+        {
+          "id": "wal-213",
+          "date": "2026-12-05",
+          "kind": "expense",
+          "category": "Bills",
+          "account": "Bank / UPI",
+          "amount": 899,
+          "note": "Fiber WiFi",
+          "recurring": true
+        },
+        {
+          "id": "wal-214",
+          "date": "2026-12-06",
+          "kind": "expense",
+          "category": "Shopping",
+          "account": "Card",
+          "amount": 2499,
+          "note": "Winter jacket"
+        },
+        {
+          "id": "wal-215",
+          "date": "2026-12-07",
+          "kind": "income",
+          "category": "Freelance",
+          "account": "Bank / UPI",
+          "amount": 4500,
+          "note": "Weekend UI review"
+        },
+        {
+          "id": "wal-216",
+          "date": "2026-12-08",
+          "kind": "saving",
+          "category": "RD / FD",
+          "account": "Bank / UPI",
+          "amount": 3000,
+          "note": "Recurring deposit"
+        },
+        {
+          "id": "wal-217",
+          "date": "2026-12-09",
+          "kind": "expense",
+          "category": "Medical",
+          "account": "Cash",
+          "amount": 640,
+          "note": "Pharmacy & vitamins"
+        },
+        {
+          "id": "wal-218",
+          "date": "2026-12-10",
+          "kind": "expense",
+          "category": "Food",
+          "account": "Bank / UPI",
+          "amount": 260,
+          "note": "Breakfast & coffee"
+        },
+        {
+          "id": "wal-219",
+          "date": "2026-12-10",
+          "kind": "expense",
+          "category": "Groceries",
+          "account": "Cash",
+          "amount": 520,
+          "note": "Fresh vegetables & milk"
+        }
+      ]
+    }
+  }
+}

@@ -402,13 +402,13 @@ export function TodoReminder({
           )}
         </section>
       ) : (
-        <div className="flex items-center justify-between px-1 text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+        <div className="glass-bar">
+          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
             <BellRing size={12} /> Notifications active
           </span>
           <button
             onClick={() => fireSystemNotification('Test Reminder', 'Your To-Do notifications are working!')}
-            className="text-indigo-600 dark:text-indigo-400 font-medium"
+            className="text-blue-600 dark:text-sky-400 font-semibold"
           >
             Test alert
           </button>
@@ -416,18 +416,18 @@ export function TodoReminder({
       )}
 
       {/* Summary Card */}
-      <section className="hero-card overflow-hidden rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-white via-sky-50/70 to-cyan-100/60 shadow-[0_8px_24px_-6px_rgba(6,182,212,0.16)] dark:border-cyan-500/25 dark:from-[#08090c] dark:via-[#0a0c10] dark:to-[#051821] dark:shadow-[0_10px_28px_-6px_rgba(6,182,212,0.22)]">
-        <div className="grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-slate-800/80">
+      <section className="hero-card overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-white/90 via-blue-50/75 to-sky-100/70 backdrop-blur-lg shadow-[0_8px_24px_-6px_rgba(37,99,235,0.16)] dark:border-blue-400/25 dark:from-[#081020]/85 dark:via-[#0b152a]/75 dark:to-[#071c33]/75 dark:shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)]">
+        <div className="grid grid-cols-3 divide-x divide-blue-200/60 dark:divide-white/10">
           <div className="px-2 py-2.5 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Pending</span>
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Pending</span>
             <strong className="mt-0.5 block text-base text-slate-950 dark:text-white">{pendingCount}</strong>
           </div>
           <div className="px-2 py-2.5 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Today</span>
-            <strong className="mt-0.5 block text-base text-indigo-600 dark:text-indigo-400">{todayCount}</strong>
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Today</span>
+            <strong className="mt-0.5 block text-base text-blue-600 dark:text-sky-400">{todayCount}</strong>
           </div>
           <div className="px-2 py-2.5 text-center">
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">Done</span>
+            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Done</span>
             <strong className="mt-0.5 block text-base text-emerald-600 dark:text-emerald-400">{doneCount}</strong>
           </div>
         </div>
@@ -442,7 +442,7 @@ export function TodoReminder({
               onClick={() => setFilter(f)}
               className={`chip !min-h-[32px] px-3 capitalize ${
                 filter === f
-                  ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold'
+                  ? 'ring-2 ring-blue-500 dark:ring-sky-400 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
                   : ''
               }`}
             >
@@ -452,7 +452,7 @@ export function TodoReminder({
         </div>
         <button
           onClick={() => openForm()}
-          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-xs font-semibold shadow-sm active:scale-95 transition"
+          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white text-xs font-semibold shadow-sm shadow-blue-500/25 active:scale-95 transition"
         >
           <Plus size={14} /> Add Task
         </button>
@@ -462,11 +462,11 @@ export function TodoReminder({
       <section className="panel !p-0 overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-6 text-center space-y-2">
-            <Bell size={24} className="mx-auto text-indigo-400" />
-            <p className="text-xs text-slate-400">No tasks in this view. Tap Add Task to create one.</p>
+            <Bell size={24} className="mx-auto text-blue-500 dark:text-sky-400" />
+            <p className="text-xs text-slate-600 dark:text-slate-300">No tasks in this view. Tap Add Task to create one.</p>
           </div>
         ) : (
-          <div key={filter} className="divide-y divide-indigo-100/70 dark:divide-slate-800">
+          <div key={filter} className="divide-y divide-blue-100/80 dark:divide-white/10">
             {filtered.map((item, idx) => {
               const isOverdue = !item.done && `${item.date}T${item.time}` <= nowKey;
               return (
@@ -475,8 +475,8 @@ export function TodoReminder({
                   type="button"
                   onClick={() => setViewing(item)}
                   style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }}
-                  className={`animate-item-in w-full text-left flex items-start gap-2.5 px-3 py-2.5 text-xs hover:bg-indigo-50/45 dark:hover:bg-white/[0.03] active:bg-indigo-50/70 dark:active:bg-white/[0.06] transition ${
-                    item.done ? 'opacity-60' : isOverdue ? 'bg-rose-50/45 dark:bg-rose-950/20' : ''
+                  className={`animate-item-in w-full text-left flex items-start gap-2.5 px-3 py-2.5 text-xs hover:bg-blue-50/50 dark:hover:bg-white/[0.03] active:bg-blue-50/75 dark:active:bg-white/[0.06] transition ${
+                    item.done ? 'opacity-65' : isOverdue ? 'bg-rose-50/45 dark:bg-rose-950/20' : ''
                   }`}
                 >
                   <span className="mt-0.5 shrink-0" aria-hidden="true">
@@ -485,7 +485,7 @@ export function TodoReminder({
                     ) : isOverdue ? (
                       <Circle size={17} className="text-rose-500 animate-pulse" />
                     ) : (
-                      <Circle size={17} className="text-indigo-400/80 dark:text-cyan-400/70" />
+                      <Circle size={17} className="text-blue-500 dark:text-sky-400" />
                     )}
                   </span>
 
@@ -494,7 +494,7 @@ export function TodoReminder({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`font-semibold text-sm ${
-                          item.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'
+                          item.done ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
                         {item.title}
@@ -505,19 +505,19 @@ export function TodoReminder({
                         </span>
                       )}
                       {item.repeat !== 'none' && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] text-indigo-600 dark:text-indigo-300">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-blue-50 dark:bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-sky-300">
                           <Repeat size={10} /> {item.repeat}
                         </span>
                       )}
                     </div>
 
                     {item.note && (
-                      <p className="text-[11px] leading-relaxed text-slate-600 dark:text-zinc-300 line-clamp-2">
+                      <p className="text-[11px] leading-relaxed text-slate-700 dark:text-zinc-200 line-clamp-2">
                         {item.note}
                       </p>
                     )}
 
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
                       <span
                         className={`inline-flex items-center gap-1 ${
                           isOverdue ? 'text-rose-600 dark:text-red-400 font-semibold' : ''
@@ -529,7 +529,7 @@ export function TodoReminder({
                     </div>
                   </div>
 
-                  <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300 dark:text-slate-600" />
+                  <ChevronRight size={16} className="mt-1 shrink-0 text-slate-500 dark:text-slate-400" />
                 </button>
               );
             })}
@@ -551,7 +551,7 @@ export function TodoReminder({
                 },
               });
             }}
-            className="text-xs text-slate-500 hover:text-rose-600"
+            className="glass-pill text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-rose-600"
           >
             Clear completed ({doneCount})
           </button>
@@ -568,9 +568,9 @@ export function TodoReminder({
           />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
-            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
+            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-blue-200/80 dark:border-blue-400/20 shadow-2xl"
           >
-            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-blue-100/80 dark:border-white/10 shrink-0">
               <div className="flex items-center gap-2">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -578,7 +578,7 @@ export function TodoReminder({
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
                       : `${viewing.date}T${viewing.time}` <= nowKey
                         ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                        : 'bg-indigo-50 text-indigo-700 dark:bg-cyan-500/15 dark:text-cyan-300'
+                        : 'bg-blue-50 text-blue-700 dark:bg-sky-500/15 dark:text-sky-300'
                   }`}
                 >
                   {viewing.done
@@ -606,12 +606,12 @@ export function TodoReminder({
             <div className="overflow-y-auto px-3.5 py-3 space-y-3 flex-1">
               {/* 1. Title */}
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-0.5">
                   Task Title
                 </span>
                 <h3
                   className={`text-base font-bold ${
-                    viewing.done ? 'line-through text-slate-400' : 'text-slate-950 dark:text-white'
+                    viewing.done ? 'line-through text-slate-500' : 'text-slate-950 dark:text-white'
                   }`}
                 >
                   {viewing.title}
@@ -619,29 +619,29 @@ export function TodoReminder({
               </div>
 
               {/* 2. Description / Note */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] px-3 py-2.5">
-                <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="rounded-xl border border-blue-100/80 dark:border-blue-400/15 bg-blue-50/45 dark:bg-blue-950/20 px-3 py-2.5">
+                <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
                   <AlignLeft size={11} /> Description / Note
                 </span>
-                <p className="text-xs leading-relaxed text-slate-700 dark:text-zinc-200 whitespace-pre-wrap">
-                  {viewing.note || <span className="text-slate-400 italic">No description added.</span>}
+                <p className="text-xs leading-relaxed text-slate-800 dark:text-zinc-200 whitespace-pre-wrap">
+                  {viewing.note || <span className="text-slate-500 dark:text-slate-400 italic">No description added.</span>}
                 </p>
               </div>
 
               {/* 3. Date & Time */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-slate-200/80 dark:border-white/10 px-3 py-2 flex items-center gap-2">
-                  <Calendar size={15} className="text-indigo-500 dark:text-cyan-400 shrink-0" />
+                <div className="rounded-xl border border-blue-100/80 dark:border-blue-400/15 bg-blue-50/35 dark:bg-blue-950/15 px-3 py-2 flex items-center gap-2">
+                  <Calendar size={15} className="text-blue-600 dark:text-sky-400 shrink-0" />
                   <div>
-                    <span className="block text-[10px] text-slate-400">Date</span>
-                    <b className="text-xs text-slate-800 dark:text-zinc-100">{formatDateLabel(viewing.date)}</b>
+                    <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-300">Date</span>
+                    <b className="text-xs text-slate-900 dark:text-zinc-100">{formatDateLabel(viewing.date)}</b>
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200/80 dark:border-white/10 px-3 py-2 flex items-center gap-2">
-                  <Clock size={15} className="text-indigo-500 dark:text-cyan-400 shrink-0" />
+                <div className="rounded-xl border border-blue-100/80 dark:border-blue-400/15 bg-blue-50/35 dark:bg-blue-950/15 px-3 py-2 flex items-center gap-2">
+                  <Clock size={15} className="text-blue-600 dark:text-sky-400 shrink-0" />
                   <div>
-                    <span className="block text-[10px] text-slate-400">Time</span>
-                    <b className="text-xs text-slate-800 dark:text-zinc-100">{viewing.time}</b>
+                    <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-300">Time</span>
+                    <b className="text-xs text-slate-900 dark:text-zinc-100">{viewing.time}</b>
                   </div>
                 </div>
               </div>
@@ -672,13 +672,13 @@ export function TodoReminder({
               )}
             </div>
 
-            <div className="px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 space-y-2 shrink-0">
+            <div className="px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] border-t border-blue-100/80 dark:border-white/10 space-y-2 shrink-0">
               <button
                 type="button"
                 onClick={() => toggleDone(viewing)}
                 className={`w-full py-2.5 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition ${
                   viewing.done
-                    ? 'bg-gradient-to-r from-indigo-600 to-cyan-500'
+                    ? 'bg-gradient-to-r from-blue-600 to-sky-500'
                     : 'bg-gradient-to-r from-emerald-600 to-teal-500'
                 }`}
               >
@@ -727,13 +727,13 @@ export function TodoReminder({
           />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
-            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white dark:bg-[#0a0a0c] border-t border-slate-200 dark:border-white/15 shadow-2xl"
+            className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-blue-200/80 dark:border-blue-400/20 shadow-2xl"
           >
-            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-blue-100/80 dark:border-white/10 shrink-0">
               <div>
-                <b className="text-sm block">{editing ? 'Edit Task' : 'New Task'}</b>
+                <b className="text-sm block text-slate-900 dark:text-white">{editing ? 'Edit Task' : 'New Task'}</b>
                 {!editing && (
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
                     Step {step} of 3 · {step === 1 ? 'Title' : step === 2 ? 'Description' : 'Date & Time'}
                   </span>
                 )}
@@ -757,10 +757,10 @@ export function TodoReminder({
                     onClick={() => goToStep(s)}
                     className={`rounded-xl py-1.5 text-[11px] font-semibold transition ${
                       step === s
-                        ? 'bg-indigo-600 dark:bg-cyan-500 text-white shadow-sm'
+                        ? 'bg-blue-600 dark:bg-sky-500 text-white shadow-sm'
                         : step > s
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'
+                          : 'bg-blue-50/75 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                     }`}
                   >
                     {label}
@@ -834,14 +834,14 @@ export function TodoReminder({
                       <button
                         type="button"
                         onClick={() => setDate(todayISO())}
-                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === todayISO() ? 'ring-1 ring-cyan-500 text-cyan-600 dark:text-cyan-300 font-semibold' : ''}`}
+                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === todayISO() ? 'ring-1 ring-blue-500 text-blue-700 dark:text-sky-300 font-semibold' : ''}`}
                       >
                         Today
                       </button>
                       <button
                         type="button"
                         onClick={() => setDate(addDaysISO(todayISO(), 1))}
-                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === addDaysISO(todayISO(), 1) ? 'ring-1 ring-cyan-500 text-cyan-600 dark:text-cyan-300 font-semibold' : ''}`}
+                        className={`chip !min-h-[24px] px-2 text-[10px] ${date === addDaysISO(todayISO(), 1) ? 'ring-1 ring-blue-500 text-blue-700 dark:text-sky-300 font-semibold' : ''}`}
                       >
                         Tomorrow
                       </button>
@@ -872,7 +872,7 @@ export function TodoReminder({
                           onClick={() => setRepeat(r)}
                           className={`chip !min-h-[30px] px-2.5 capitalize ${
                             repeat === r
-                              ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                              ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
                               : ''
                           }`}
                         >
@@ -888,7 +888,7 @@ export function TodoReminder({
                           onClick={() => setPriority(p)}
                           className={`chip !min-h-[30px] px-2 capitalize ${
                             priority === p
-                              ? 'ring-2 ring-cyan-500 bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold'
+                              ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
                               : ''
                           }`}
                         >
@@ -902,12 +902,12 @@ export function TodoReminder({
             </div>
 
             {/* Footer Controls */}
-            <div className="px-3.5 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 shrink-0">
+            <div className="px-3.5 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-blue-100/80 dark:border-white/10 shrink-0">
               {editing ? (
                 <button
                   type="button"
                   onClick={saveTask}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-1"
                 >
                   <Check size={16} /> Save Changes
                 </button>
@@ -917,7 +917,7 @@ export function TodoReminder({
                     <button
                       type="button"
                       onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold flex items-center gap-1 active:scale-95 transition"
+                      className="px-4 py-2.5 rounded-xl border border-blue-200/75 dark:border-white/15 text-xs font-semibold flex items-center gap-1 active:scale-95 transition"
                     >
                       <ArrowLeft size={14} /> Back
                     </button>
@@ -926,7 +926,7 @@ export function TodoReminder({
                     <button
                       type="button"
                       onClick={() => goToStep(step === 1 ? 2 : 3)}
-                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
                     >
                       {step === 1 ? 'Next: Description' : note.trim() ? 'Next: Date & Time' : 'Skip to Date & Time'}
                       <ArrowRight size={15} />
@@ -935,7 +935,7 @@ export function TodoReminder({
                     <button
                       type="button"
                       onClick={saveTask}
-                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
                     >
                       <Plus size={16} /> Save Reminder
                     </button>
