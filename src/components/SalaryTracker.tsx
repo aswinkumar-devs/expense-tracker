@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeftRight,
   ChevronDown,
   Pencil,
@@ -61,7 +60,7 @@ function dayNetDisplay(entries: SalaryEntry[]): { text: string; className: strin
   const trn = entries.filter((e) => e.kind === 'transfer').reduce((s, e) => s + e.amount, 0);
 
   if (inc > 0 && exp === 0 && sav === 0) {
-    return { text: `+${formatINR(inc)}`, className: 'text-indigo-600 dark:text-cyan-400' };
+    return { text: `+${formatINR(inc)}`, className: 'text-blue-600 dark:text-sky-400' };
   }
   if (sav > 0 && exp === 0 && inc === 0) {
     return { text: formatINR(sav), className: 'text-emerald-600 dark:text-emerald-400' };
@@ -109,6 +108,7 @@ export function SalaryTracker({
   const [page, setPage] = useState(0);
   const [showAll, setShowAll] = useState(false);
 
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetKind, setSheetKind] = useState<EntryKind>('expense');
   const [sheetDate, setSheetDate] = useState<string | undefined>(undefined);
@@ -141,6 +141,7 @@ export function SalaryTracker({
     setEditingSalary(false);
     setEditingGoal(false);
     setRecurringExpanded(false);
+    setAddMenuOpen(false);
     setPage(0);
     setShowAll(false);
   }, [monthKey]);
@@ -159,6 +160,14 @@ export function SalaryTracker({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [clearConfirm]);
+
+  useEffect(() => {
+    const onOpenWallet = () => {
+      setAddMenuOpen((o) => !o);
+    };
+    window.addEventListener('open-wallet-entry', onOpenWallet);
+    return () => window.removeEventListener('open-wallet-entry', onOpenWallet);
+  }, []);
 
   const prevMonthKey = useMemo(() => {
     const keys = Object.keys(store.months)
@@ -675,185 +684,170 @@ export function SalaryTracker({
   const visibleFlatEntries = showAll
     ? filteredEntries
     : filteredEntries.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  const rangeStart = safePage * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(totalListItems, (safePage + 1) * PAGE_SIZE);
   const unitLabel = isDateGrouped ? 'days' : 'entries';
 
   return (
     <div className="space-y-3">
-      {/* 1. Clean Hero Card (mirrors Daily Expenses) */}
+      {/* 1. Glassy Ocean Gradient Hero Card */}
       <section
         key={flashKey}
-        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card overflow-hidden rounded-2xl border backdrop-blur-lg ${
+        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] ${
           cashInHand < 0
-            ? 'border-rose-300/80 bg-gradient-to-br from-rose-50/90 to-white/80 shadow-sm dark:border-rose-500/35 dark:from-rose-950/50 dark:to-[#070b14]/80'
-            : 'border-blue-200/80 bg-gradient-to-br from-white/90 via-blue-50/75 to-sky-100/70 shadow-[0_8px_24px_-6px_rgba(37,99,235,0.16)] dark:border-blue-400/25 dark:from-[#081020]/85 dark:via-[#0b152a]/75 dark:to-[#071c33]/75 dark:shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)]'
+            ? 'bg-gradient-to-br from-rose-700/85 via-rose-600/80 to-red-500/80 shadow-rose-500/35'
+            : 'bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80'
         }`}
       >
-        {/* Top Salary Header */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-blue-200/60 dark:border-white/10">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Wallet size={14} className="text-blue-600 dark:text-sky-400 shrink-0" />
-            <b className="text-xs truncate text-slate-900 dark:text-white">{formatMonthLabel(monthKey)} · Wallet</b>
-          </div>
+        <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15" />
+        <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20" />
 
-          {editingSalary ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const val = Math.max(0, Number(salaryInput) || 0);
-                updateMonth((cur) => ({ ...cur, salary: val }));
-                setEditingSalary(false);
-                setFlashKey((k) => k + 1);
-                notify('Monthly salary updated');
-              }}
-              className="flex items-center gap-1"
-            >
-              <input
-                autoFocus
-                inputMode="decimal"
-                type="number"
-                min="0"
-                value={salaryInput}
-                onChange={(e) => setSalaryInput(e.target.value)}
-                placeholder="Salary"
-                className="input-base !w-24 py-0.5 px-1.5 text-base sm:text-xs font-semibold"
-              />
-              <button
-                type="submit"
-                className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 text-white text-[11px] font-semibold"
+        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-blue-100">
+                {formatMonthLabel(monthKey)} · Net balance
+              </span>
+              <strong className="mt-0.5 block text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-white">
+                {formatINR(animBalance)}
+              </strong>
+            </div>
+
+            {editingSalary ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = Math.max(0, Number(salaryInput) || 0);
+                  updateMonth((cur) => ({ ...cur, salary: val }));
+                  setEditingSalary(false);
+                  setFlashKey((k) => k + 1);
+                  notify('Monthly salary updated');
+                }}
+                className="flex items-center gap-1 bg-white/20 backdrop-blur-md rounded-xl p-1"
               >
-                Save
-              </button>
-              <button
-                type="button"
-                aria-label="Cancel salary edit"
-                onClick={() => setEditingSalary(false)}
-                className="px-1 text-slate-500 dark:text-slate-300"
-              >
-                <X size={13} />
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setSalaryInput(String(monthData.salary || ''));
-                setEditingSalary(true);
-              }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:opacity-80 transition"
-            >
-              <span>Salary {formatINR(monthData.salary)}</span>
-              <Pencil size={11} />
-            </button>
-          )}
-        </div>
-
-        {/* 3 Clean KPI Numbers */}
-        <div className="grid grid-cols-3 divide-x divide-blue-200/60 dark:divide-white/10">
-          <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Balance</span>
-            <strong
-              className={`mt-0.5 block text-base tabular-nums ${
-                cashInHand < 0 ? 'text-rose-600 dark:text-red-400' : 'text-slate-950 dark:text-white'
-              }`}
-            >
-              {formatINR(animBalance)}
-            </strong>
-          </div>
-          <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Spent</span>
-            <strong className="mt-0.5 block text-base tabular-nums text-rose-600 dark:text-red-400">
-              {formatINR(animExpenses)}
-            </strong>
-          </div>
-          <div className="px-2 py-3 text-center">
-            <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Saved</span>
-            <strong className="mt-0.5 block text-base tabular-nums text-emerald-600 dark:text-emerald-400">
-              {formatINR(animSavings)}
-            </strong>
-          </div>
-        </div>
-
-        {/* Sleek Stacked Shimmer Bar */}
-        <div className="h-1.5 bg-blue-100/80 dark:bg-slate-800/90 flex overflow-hidden">
-          <div
-            className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-500"
-            style={{ width: `${expensePct}%` }}
-            title="Expenses"
-          />
-          <div
-            className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
-            style={{ width: `${savingPct}%` }}
-            title="Savings"
-          />
-        </div>
-
-        {/* Clean Single-Line Footer (mirrors Budget / Proj line in Daily Expenses) */}
-        <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-          {editingGoal ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const val = Math.max(0, Number(goalInput) || 0);
-                updateMonth((cur) => ({ ...cur, savingsGoal: val }));
-                setEditingGoal(false);
-                notify('Savings goal updated');
-              }}
-              className="flex items-center gap-1.5 w-full"
-            >
-              <span className="shrink-0">Goal</span>
-              <input
-                autoFocus
-                inputMode="decimal"
-                type="number"
-                min="0"
-                value={goalInput}
-                onChange={(e) => setGoalInput(e.target.value)}
-                placeholder="Target ₹"
-                className="input-base !w-24 py-0.5 px-1.5 text-base sm:text-xs font-semibold"
-              />
-              <button
-                type="submit"
-                className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold"
-              >
-                Save
-              </button>
-              <button type="button" onClick={() => setEditingGoal(false)} className="px-1.5 py-0.5 text-[11px]">
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  value={salaryInput}
+                  onChange={(e) => setSalaryInput(e.target.value)}
+                  placeholder="Salary"
+                  className="w-20 rounded-lg bg-white/95 text-slate-900 py-0.5 px-1.5 text-xs font-semibold outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-0.5 rounded-lg bg-white text-blue-700 text-[11px] font-bold"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  aria-label="Cancel salary edit"
+                  onClick={() => setEditingSalary(false)}
+                  className="px-1 text-white/85"
+                >
+                  <X size={13} />
+                </button>
+              </form>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
-                  setGoalInput(String(goal || ''));
-                  setEditingGoal(true);
+                  setSalaryInput(String(monthData.salary || ''));
+                  setEditingSalary(true);
                 }}
-                className="inline-flex items-center gap-1 font-medium hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+                className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-white transition"
               >
-                <Target size={11} className="text-emerald-500" />
-                <span>
-                  {goal > 0 ? (
-                    <>
-                      Goal <b className="text-slate-900 dark:text-white">{formatINR(goal)}</b> ({goalPct}%)
-                    </>
-                  ) : (
-                    'Set savings goal'
-                  )}
-                </span>
+                <span>Salary {formatINR(monthData.salary)}</span>
                 <Pencil size={10} />
               </button>
-              <span className="truncate">
-                {isCurrentMonth && totalIncome > 0
-                  ? cashInHand >= 0
-                    ? `Safe ${formatINR(safeDaily)}/day`
-                    : `Over ${formatINR(Math.abs(cashInHand))}`
-                  : `Inflow ${formatINR(totalIncome)}`}
-              </span>
-            </>
-          )}
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <span className="block text-[10px] text-white/80">Spent</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-200">{formatINR(animExpenses)}</b>
+            </div>
+            <div>
+              <span className="block text-[10px] text-white/80">Saved</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-200">{formatINR(animSavings)}</b>
+            </div>
+            <div>
+              <span className="block text-[10px] text-white/80">Safe / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">
+                {isCurrentMonth && totalIncome > 0 ? formatINR(safeDaily) : formatINR(totalIncome)}
+              </b>
+            </div>
+          </div>
+
+          <div className="h-1.5 rounded-full bg-white/20 flex overflow-hidden">
+            <div
+              className="progress-shimmer h-full bg-gradient-to-r from-rose-400 via-rose-300 to-amber-200 transition-all duration-500"
+              style={{ width: `${expensePct}%` }}
+              title="Expenses"
+            />
+            <div
+              className="progress-shimmer h-full bg-gradient-to-r from-emerald-300 via-teal-200 to-white transition-all duration-500"
+              style={{ width: `${savingPct}%` }}
+              title="Savings"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] text-blue-50">
+            {editingGoal ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = Math.max(0, Number(goalInput) || 0);
+                  updateMonth((cur) => ({ ...cur, savingsGoal: val }));
+                  setEditingGoal(false);
+                  notify('Savings goal updated');
+                }}
+                className="flex items-center gap-1.5 w-full"
+              >
+                <span className="shrink-0 font-semibold">Goal</span>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  value={goalInput}
+                  onChange={(e) => setGoalInput(e.target.value)}
+                  placeholder="Target ₹"
+                  className="w-24 rounded-lg bg-white/95 text-slate-900 py-0.5 px-1.5 text-xs font-semibold outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 text-[11px] font-bold"
+                >
+                  Save
+                </button>
+                <button type="button" onClick={() => setEditingGoal(false)} className="px-1.5 py-0.5 text-[11px] text-white/85">
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoalInput(String(goal || ''));
+                    setEditingGoal(true);
+                  }}
+                  className="inline-flex items-center gap-1 font-medium text-white/95 hover:text-white transition"
+                >
+                  <Target size={11} className="text-emerald-200" />
+                  <span>
+                    {goal > 0 ? `Goal ${formatINR(goal)} (${goalPct}%)` : 'Set savings goal'}
+                  </span>
+                  <Pencil size={10} />
+                </button>
+                <span className="truncate text-white/80">
+                  {monthData.entries.length} {monthData.entries.length === 1 ? 'entry' : 'entries'}
+                </span>
+              </>
+            )}
+          </div>
         </div>
       </section>
 
@@ -1000,8 +994,8 @@ export function SalaryTracker({
             aria-expanded={filtersOpen}
             className={`h-[40px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
               filtersOpen || activeFilterCount > 0
-                ? 'border-blue-300 bg-blue-50/85 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
-                : 'border-blue-200/75 bg-white/75 backdrop-blur-lg text-slate-700 dark:border-blue-400/20 dark:bg-[#070c18]/70 dark:text-slate-200'
+                ? 'border-blue-300 bg-blue-50/90 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
+                : 'border-blue-200/75 bg-white/80 backdrop-blur-lg text-slate-700 dark:border-blue-400/20 dark:bg-[#070c18]/75 dark:text-slate-200'
             }`}
           >
             <SlidersHorizontal size={14} />
@@ -1142,38 +1136,6 @@ export function SalaryTracker({
             </span>
             <button type="button" onClick={resetFilters} className="font-semibold text-blue-600 dark:text-sky-400">
               Clear filters
-            </button>
-          </div>
-        )}
-        {totalListItems > PAGE_SIZE && (
-          <div className="glass-bar">
-            <span>
-              {showAll ? (
-                <>
-                  All {totalListItems} {unitLabel} ·{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAll(false);
-                      setPage(0);
-                    }}
-                    className="font-semibold text-blue-600 dark:text-sky-400"
-                  >
-                    Show {PAGE_SIZE}/page
-                  </button>
-                </>
-              ) : (
-                <>
-                  {rangeStart}–{rangeEnd} of {totalListItems} {unitLabel}
-                </>
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={jumpToReport}
-              className="inline-flex items-center gap-0.5 font-semibold text-blue-600 dark:text-sky-400 hover:underline"
-            >
-              <ArrowDown size={11} /> Report
             </button>
           </div>
         )}
@@ -1435,15 +1397,81 @@ export function SalaryTracker({
         />
       </div>
 
-      {/* Floating + Action Button (mirrors Daily Expenses) */}
-      <button
-        type="button"
-        onClick={() => openAdd('expense')}
-        aria-label="Add wallet entry"
-        className="group fixed bottom-16 right-3 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 active:scale-90 text-white shadow-lg shadow-blue-500/35 flex items-center justify-center transition-all duration-200"
-      >
-        <Plus size={24} className="transition-transform duration-200 group-hover:rotate-90" />
-      </button>
+      {/* Wallet Quick Add Chooser */}
+      {addMenuOpen && (
+        <div className="fixed inset-0 z-50">
+          <button
+            type="button"
+            className="animate-fade-in absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+            aria-label="Close wallet add menu"
+            onClick={() => setAddMenuOpen(false)}
+          />
+          <div className="animate-sheet-up absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-[28px] bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-x border-blue-200/80 dark:border-blue-400/20 px-4 pt-3 pb-[calc(18px+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3.5" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white text-center mb-4">Add to Wallet</h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  {
+                    kind: 'expense' as EntryKind,
+                    title: 'Expense',
+                    sub: 'Bills, food, rent',
+                    icon: <TrendingDown size={17} />,
+                    grad: 'from-rose-500 via-red-500 to-rose-700',
+                    shadow: 'shadow-rose-500/25',
+                  },
+                  {
+                    kind: 'saving' as EntryKind,
+                    title: 'Saving',
+                    sub: 'SIP, FD, reserve',
+                    icon: <PiggyBank size={17} />,
+                    grad: 'from-emerald-500 via-emerald-600 to-teal-700',
+                    shadow: 'shadow-emerald-500/25',
+                  },
+                  {
+                    kind: 'income' as EntryKind,
+                    title: 'Extra Income',
+                    sub: 'Bonus, freelance',
+                    icon: <TrendingUp size={17} />,
+                    grad: 'from-indigo-500 via-violet-500 to-purple-700',
+                    shadow: 'shadow-indigo-500/25',
+                  },
+                  {
+                    kind: 'transfer' as EntryKind,
+                    title: 'Transfer',
+                    sub: 'Move accounts',
+                    icon: <ArrowLeftRight size={17} />,
+                    grad: 'from-amber-500 via-orange-500 to-amber-700',
+                    shadow: 'shadow-amber-500/25',
+                  },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.kind}
+                  type="button"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    openAdd(item.kind);
+                  }}
+                  className={`relative overflow-hidden min-h-[100px] rounded-2xl bg-gradient-to-br ${item.grad} p-3 text-left text-white shadow-md ${item.shadow} flex flex-col justify-between hover:-translate-y-0.5 active:scale-95 transition-all`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-4 -right-4 w-14 h-14 rounded-full bg-white/15 blur-sm"
+                  />
+                  <span className="relative z-10 w-8 h-8 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                    {item.icon}
+                  </span>
+                  <div className="relative z-10 mt-2">
+                    <b className="block text-[13px] font-bold leading-tight">{item.title}</b>
+                    <span className="block text-[10.5px] text-white/85 leading-tight mt-0.5 truncate">{item.sub}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Bottom Sheet */}
       {sheetOpen && (
@@ -1469,7 +1497,7 @@ export function SalaryTracker({
 
       {/* Undo Bar */}
       {undo && (
-        <div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg whitespace-nowrap">
+        <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg whitespace-nowrap">
           <span className="max-w-[180px] truncate">{undo.label}</span>
           <button
             type="button"

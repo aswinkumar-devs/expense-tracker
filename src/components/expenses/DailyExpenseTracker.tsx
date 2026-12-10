@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ChevronDown,
   Pencil,
   Plus,
@@ -254,127 +253,117 @@ export function DailyExpenseTracker({
   const visibleFlatRows = showAll
     ? filtered
     : filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  const rangeStart = safePage * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(totalListItems, (safePage + 1) * PAGE_SIZE);
   const unitLabel = isDateGrouped ? 'days' : 'entries';
 
   return (
     <div className="space-y-3">
-      {/* 1. Clean Animated Hero Card */}
+      {/* 1. Glassy Ocean Gradient Hero Card */}
       <section
         key={flashKey}
-        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card overflow-hidden rounded-2xl border backdrop-blur-lg ${
+        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] ${
           budgetPct >= 100
-            ? 'border-rose-300/80 bg-gradient-to-br from-rose-50/90 to-white/80 shadow-sm dark:border-rose-500/35 dark:from-rose-950/50 dark:to-[#070b14]/80'
+            ? 'bg-gradient-to-br from-rose-700/85 via-rose-600/80 to-red-500/80 shadow-rose-500/35'
             : budgetPct >= 80
-            ? 'border-amber-300/80 bg-gradient-to-br from-amber-50/90 to-white/80 shadow-sm dark:border-amber-500/35 dark:from-amber-950/40 dark:to-[#070b14]/80'
-            : 'border-blue-200/80 bg-gradient-to-br from-white/90 via-blue-50/75 to-sky-100/70 shadow-[0_8px_24px_-6px_rgba(37,99,235,0.16)] dark:border-blue-400/25 dark:from-[#081020]/85 dark:via-[#0b152a]/75 dark:to-[#071c33]/75 dark:shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)]'
+            ? 'bg-gradient-to-br from-amber-600/85 via-orange-500/80 to-amber-500/80 shadow-amber-500/35'
+            : 'bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80'
         }`}
       >
-        {/* Header with Inline Budget Edit */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-blue-200/60 dark:border-white/10">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Receipt size={14} className="text-blue-600 dark:text-sky-400 shrink-0" />
-            <b className="text-xs truncate text-slate-900 dark:text-white">{formatMonthLabel(month.monthKey)} · Expenses</b>
-          </div>
+        <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15" />
+        <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20" />
 
-          {editingBudget ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const v = Math.max(0, Number(budgetInput) || 0);
-                onSetBudget(v);
-                setEditingBudget(false);
-                notify('Budget updated');
-              }}
-              className="flex items-center gap-1"
-            >
-              <input
-                autoFocus
-                inputMode="decimal"
-                type="number"
-                min="0"
-                value={budgetInput}
-                onChange={(e) => setBudgetInput(e.target.value)}
-                placeholder="Budget"
-                className="input-base !w-24 py-0.5 px-1.5 text-base sm:text-xs font-semibold"
-              />
-              <button
-                type="submit"
-                className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11px] font-semibold"
+        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-blue-100">
+                {formatMonthLabel(month.monthKey)} · Total expenses
+              </span>
+              <strong className="mt-0.5 block text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-white">
+                {formatINR(animSpent)}
+              </strong>
+            </div>
+
+            {editingBudget ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const v = Math.max(0, Number(budgetInput) || 0);
+                  onSetBudget(v);
+                  setEditingBudget(false);
+                  notify('Budget updated');
+                }}
+                className="flex items-center gap-1 bg-white/20 backdrop-blur-md rounded-xl p-1"
               >
-                Save
-              </button>
-              <button
-                type="button"
-                aria-label="Cancel budget edit"
-                onClick={() => setEditingBudget(false)}
-                className="px-1 text-slate-400"
-              >
-                <X size={13} />
-              </button>
-            </form>
-          ) : (
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  value={budgetInput}
+                  onChange={(e) => setBudgetInput(e.target.value)}
+                  placeholder="Budget"
+                  className="w-20 rounded-lg bg-white/95 text-slate-900 py-0.5 px-1.5 text-xs font-semibold outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-0.5 rounded-lg bg-white text-blue-700 text-[11px] font-bold"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  aria-label="Cancel budget edit"
+                  onClick={() => setEditingBudget(false)}
+                  className="px-1 text-white/85"
+                >
+                  <X size={13} />
+                </button>
+              </form>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
                   setBudgetInput(String(month.budget || ''));
                   setEditingBudget(true);
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:opacity-80 transition"
+                className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-white transition"
               >
                 <span>Budget {formatINR(month.budget)}</span>
-                <Pencil size={11} />
+                <Pencil size={10} />
               </button>
             )}
           </div>
 
-          {/* 3 Clean KPI Numbers */}
-          <div className="grid grid-cols-3 divide-x divide-blue-200/60 dark:divide-white/10">
-            <div className="px-2 py-3 text-center">
-              <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Spent</span>
-              <strong className="mt-0.5 block text-base tabular-nums text-slate-950 dark:text-white">
-                {formatINR(animSpent)}
-              </strong>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <span className="block text-[10px] text-white/80">Today</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(animToday)}</b>
             </div>
-            <div className="px-2 py-3 text-center">
-              <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Today</span>
-              <strong className="mt-0.5 block text-base tabular-nums text-blue-600 dark:text-sky-400">
-                {formatINR(animToday)}
-              </strong>
-            </div>
-            <div className="px-2 py-3 text-center">
-              <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Left</span>
-              <strong
-                className={`mt-0.5 block text-base tabular-nums ${
-                  left < 0 ? 'text-rose-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
+            <div>
+              <span className="block text-[10px] text-white/80">Left</span>
+              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-emerald-200'}`}>
                 {formatINR(animLeft)}
-              </strong>
+              </b>
+            </div>
+            <div>
+              <span className="block text-[10px] text-white/80">Avg / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(avg)}</b>
             </div>
           </div>
 
-          {/* Sleek Progress Shimmer Bar */}
-          <div className="h-1.5 bg-blue-100/80 dark:bg-slate-800/90">
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
             <div
-              className={`progress-shimmer h-full rounded-r-full transition-all duration-500 ${
+              className={`progress-shimmer h-full rounded-full transition-all duration-500 ${
                 budgetPct >= 100
-                  ? 'bg-gradient-to-r from-rose-500 to-red-500'
+                  ? 'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]'
                   : budgetPct >= 80
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500'
-                  : 'bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400'
+                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]'
+                  : 'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'
               }`}
               style={{ width: `${Math.min(100, budgetPct)}%` }}
             />
           </div>
 
-          {/* Clean Single-Line Footer */}
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-            <span className="truncate">
-              Avg <b className="text-slate-900 dark:text-white">{formatINR(avg)}</b>/day · {rows.length}{' '}
-              {rows.length === 1 ? 'entry' : 'entries'}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-blue-50">
             <span className="truncate">
               {isCurrentMonth && month.budget > 0
                 ? left >= 0
@@ -384,8 +373,12 @@ export function DailyExpenseTracker({
                 ? `Proj ${formatINR(projection)}`
                 : `${Math.round(budgetPct)}% of budget`}
             </span>
+            <span className="shrink-0 text-white/80">
+              {rows.length} {rows.length === 1 ? 'entry' : 'entries'}
+            </span>
           </div>
-        </section>
+        </div>
+      </section>
 
         {/* 2. Quick Add Route Cards */}
         <section>
@@ -486,14 +479,14 @@ export function DailyExpenseTracker({
             aria-expanded={filtersOpen}
             className={`h-[40px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
               filtersOpen || activeFilterCount > 0
-                ? 'border-blue-300 bg-blue-50/85 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
-                : 'border-blue-200/75 bg-white/75 backdrop-blur-lg text-slate-700 dark:border-blue-400/20 dark:bg-[#070c18]/70 dark:text-slate-200'
+                ? 'border-blue-300 bg-blue-50/90 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
+                : 'border-blue-200/75 bg-white/80 backdrop-blur-lg text-slate-700 dark:border-blue-400/20 dark:bg-[#070c18]/75 dark:text-slate-200'
             }`}
           >
             <SlidersHorizontal size={14} />
             <span>Filter</span>
             {activeFilterCount > 0 && (
-              <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-indigo-600 dark:bg-cyan-500 text-white text-[10px] flex items-center justify-center">
+              <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-blue-600 dark:bg-sky-500 text-white text-[10px] flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -503,7 +496,7 @@ export function DailyExpenseTracker({
         {filtersOpen && (
           <div className="animate-accordion panel !p-2.5 space-y-2 text-[11px]">
             <div className="flex items-center gap-1.5 overflow-x-auto">
-              <span className="text-slate-400 shrink-0">Range:</span>
+              <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Range:</span>
               {(
                 [
                   ['all', 'All month'],
@@ -601,38 +594,6 @@ export function DailyExpenseTracker({
             </span>
             <button type="button" onClick={resetFilters} className="font-semibold text-blue-600 dark:text-sky-400">
               Clear filters
-            </button>
-          </div>
-        )}
-        {totalListItems > PAGE_SIZE && (
-          <div className="glass-bar">
-            <span>
-              {showAll ? (
-                <>
-                  All {totalListItems} {unitLabel} ·{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAll(false);
-                      setPage(0);
-                    }}
-                    className="font-semibold text-blue-600 dark:text-sky-400"
-                  >
-                    Show {PAGE_SIZE}/page
-                  </button>
-                </>
-              ) : (
-                <>
-                  {rangeStart}–{rangeEnd} of {totalListItems} {unitLabel}
-                </>
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={jumpToReport}
-              className="inline-flex items-center gap-0.5 font-semibold text-blue-600 dark:text-sky-400 hover:underline"
-            >
-              <ArrowDown size={11} /> Report
             </button>
           </div>
         )}

@@ -431,6 +431,22 @@
 .animate-cal-float {
   animation: cal-float 3.2s ease-in-out infinite;
 }
+@keyframes bubble-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-14px, 12px, 0) scale(1.08); }
+}
+@keyframes bubble-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(16px, -14px, 0) scale(1.1); }
+}
+.animate-bubble-a {
+  will-change: transform;
+  animation: bubble-drift-a 7.5s ease-in-out infinite;
+}
+.animate-bubble-b {
+  will-change: transform;
+  animation: bubble-drift-b 9s ease-in-out -2.5s infinite;
+}
 @keyframes dna-scroll {
   0% { transform: translate3d(0, 0, 0); }
   100% { transform: translate3d(0, -50%, 0); }

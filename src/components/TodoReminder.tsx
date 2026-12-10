@@ -235,6 +235,23 @@ export function TodoReminder({
     return () => window.removeEventListener('todo-reminders-updated', sync);
   }, []);
 
+  useEffect(() => {
+    const onOpenTodo = () => {
+      setViewing(null);
+      setEditing(null);
+      setTitle('');
+      setNote('');
+      setDate(todayISO());
+      setTime('09:00');
+      setRepeat('none');
+      setPriority('medium');
+      setStep(1);
+      setSheetOpen(true);
+    };
+    window.addEventListener('open-todo-entry', onOpenTodo);
+    return () => window.removeEventListener('open-todo-entry', onOpenTodo);
+  }, []);
+
   async function requestPermission() {
     if (typeof Notification === 'undefined') {
       notify('Notifications are not supported in this browser', 'error');
@@ -949,7 +966,7 @@ export function TodoReminder({
 
       {/* Undo Delete Toast */}
       {undo && (
-        <div className="animate-toast-in fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-slate-900 dark:bg-zinc-900 text-white border border-white/10 rounded-xl px-3.5 py-2 text-xs flex items-center gap-3 shadow-xl">
+        <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-slate-900 dark:bg-zinc-900 text-white border border-white/10 rounded-xl px-3.5 py-2 text-xs flex items-center gap-3 shadow-xl">
           <span className="truncate">{undo.label}</span>
           <button
             type="button"
