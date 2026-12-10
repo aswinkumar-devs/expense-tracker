@@ -18,6 +18,52 @@ import { type DailyQuote, ensureInitialDailyQuote, fetchLiveDailyQuote, getDaily
 
 const LS_LAST_BACKUP='busExpenseTracker.lastBackup';
 const LS_BG_STYLE='bet-bg-style';
+const LS_USER_NAME='bet-user-name';
+const LS_NAME_COLOR='bet-name-color';
+const LS_NAME_GRADIENT='bet-name-gradient';
+
+const DEFAULT_NAME_GRADIENT:[string,string,string]=['#7dd3fc','#a5f3fc','#fde68a'];
+
+const GRADIENT_PRESETS:Array<{label:string;stops:[string,string,string]}>=[
+  {label:'Aurora Gold',stops:['#7dd3fc','#a5f3fc','#fde68a']},
+  {label:'Ocean Ice',stops:['#60a5fa','#67e8f9','#ffffff']},
+  {label:'Emerald Sky',stops:['#6ee7b7','#67e8f9','#bae6fd']},
+  {label:'Royal Rose',stops:['#c4b5fd','#f9a8d4','#fde68a']},
+];
+
+function loadNameGradient():[string,string,string]{
+  try{
+    const raw=localStorage.getItem(LS_NAME_GRADIENT);
+    const parsed=raw?JSON.parse(raw):null;
+    if(Array.isArray(parsed)&&parsed.length===3&&parsed.every(c=>typeof c==='string'&&/^#[0-9a-f]{3,8}$/i.test(c))){
+      return [parsed[0],parsed[1],parsed[2]];
+    }
+  }catch{/* ignore */}
+  return DEFAULT_NAME_GRADIENT;
+}
+
+const NAME_COLOR_PRESETS=[
+  {id:'white',label:'Pure White',hex:'#ffffff',cls:'text-white'},
+  {id:'sky',label:'Ice Sky',hex:'#bae6fd',cls:'text-sky-200'},
+  {id:'cyan',label:'Aqua Cyan',hex:'#a5f3fc',cls:'text-cyan-200'},
+  {id:'emerald',label:'Mint Emerald',hex:'#a7f3d0',cls:'text-emerald-200'},
+  {id:'amber',label:'Warm Gold',hex:'#fde68a',cls:'text-amber-200'},
+  {id:'rose',label:'Soft Coral',hex:'#fecdd3',cls:'text-rose-200'},
+  {id:'violet',label:'Lavender',hex:'#ddd6fe',cls:'text-violet-200'},
+] as const;
+
+function getNameColorProps(nameColor:string,gradient:[string,string,string]):{className:string;style?:React.CSSProperties}{
+  if(nameColor==='dynamic'){
+    return {
+      className:'bg-clip-text text-transparent',
+      style:{backgroundImage:`linear-gradient(90deg, ${gradient[0]} 0%, ${gradient[1]} 50%, ${gradient[2]} 100%)`},
+    };
+  }
+  const preset=NAME_COLOR_PRESETS.find(p=>p.id===nameColor);
+  if(preset)return {className:preset.cls};
+  if(/^#[0-9a-f]{3,8}$/i.test(nameColor))return {className:'',style:{color:nameColor}};
+  return {className:'text-white'};
+}
 
 type Tab='home'|'expenses'|'history'|'stats'|'salary'|'todos'|'settings';
 type BgStyle='dynamic'|'classic';
@@ -63,6 +109,49 @@ function Tracker(){
   const [undo,setUndo]=useState<{label:string;action:()=>void}|null>(null);
   const [dark,setDark]=useState(()=>localStorage.getItem('bet-dark')?localStorage.getItem('bet-dark')==='1':matchMedia('(prefers-color-scheme: dark)').matches);
   const [bgStyle,setBgStyle]=useState<BgStyle>(()=>localStorage.getItem(LS_BG_STYLE)==='classic'?'classic':'dynamic');
+  const [userName,setUserName]=useState(()=>localStorage.getItem(LS_USER_NAME)?.trim()||'');
+  const [nameColor,setNameColor]=useState(()=>localStorage.getItem(LS_NAME_COLOR)||'dynamic');
+  const [nameGradient,setNameGradient]=useState<[string,string,string]>(()=>loadNameGradient());
+  const [gradientDraft,setGradientDraft]=useState<[string,string,string]>(()=>loadNameGradient());
+  const [nameDraft,setNameDraft]=useState(()=>localStorage.getItem(LS_USER_NAME)?.trim()||'');
+  const nameInputRef=useRef<HTMLInputElement>(null);
+  function openNameSettings(){
+    setNameDraft(userName);
+    switchTab('settings');
+    setTimeout(()=>nameInputRef.current?.focus(),120);
+  }
+
+  function saveUserName(raw:string){
+    const cleaned=raw.trim();
+    const next=cleaned.toLowerCase()==='user'?'':cleaned;
+    setUserName(next);
+    setNameDraft(next);
+    if(next)localStorage.setItem(LS_USER_NAME,next);
+    else localStorage.removeItem(LS_USER_NAME);
+    notify(next?`Hello, ${next}!`:'Name reset to User');
+  }
+
+  function updateNameColor(next:string){
+    setNameColor(next);
+    localStorage.setItem(LS_NAME_COLOR,next);
+  }
+
+  function updateNameGradientStop(index:0|1|2,hex:string){
+    setGradientDraft(prev=>{
+      const next:[string,string,string]=[...prev] as [string,string,string];
+      next[index]=hex;
+      return next;
+    });
+  }
+
+  function commitGradient(stops:[string,string,string]=gradientDraft,label?:string){
+    setNameGradient(stops);
+    setGradientDraft(stops);
+    localStorage.setItem(LS_NAME_GRADIENT,JSON.stringify(stops));
+    updateNameColor('dynamic');
+    notify(label?`${label} gradient set`:'Name gradient set');
+  }
+
   const [clearConfirm,setClearConfirm]=useState(false);
   const [menuOpen,setMenuOpen]=useState(false);
   const [monthPickerOpen,setMonthPickerOpen]=useState(false);
@@ -532,6 +621,10 @@ function Tracker(){
         flashKey={flashKey}
         walletVersion={walletVersion}
         onNavigate={switchTab}
+        userName={userName}
+        nameColor={nameColor}
+        nameGradient={nameGradient}
+        onEditName={openNameSettings}
         onQuickAdd={()=>openSheet()}
         onQuickAddForDate={date=>openSheet(undefined,undefined,date)}
         onBackToday={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))}
@@ -566,6 +659,168 @@ function Tracker(){
     {tab==='todos'&&<main key="todos" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><TodoReminder notify={notify} onInsert={triggerBurst}/></main>}
 
     {tab==='settings'&&<main key="settings" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3 space-y-3`}><div><h2 className="glass-pill text-xs font-bold">Settings</h2></div>
+      <section className="panel space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <b className="block text-xs text-slate-900 dark:text-white">Your name</b>
+            <span className="block text-[11px] text-slate-600 dark:text-slate-300">Shown on Home card greeting</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="rounded-xl bg-gradient-to-br from-[#132f6b] via-blue-700 to-sky-500 px-2.5 py-1 text-xs font-extrabold shadow-sm">
+              <span {...getNameColorProps(nameColor,nameColor==='dynamic'?gradientDraft:nameGradient)}>Hi {userName||'User'}</span>
+            </span>
+            {userName&&<button type="button" onClick={()=>saveUserName('')} className="text-[11px] font-semibold text-rose-500 dark:text-red-400 hover:underline">Reset</button>}
+          </div>
+        </div>
+        <form onSubmit={e=>{e.preventDefault();saveUserName(nameDraft)}} className="flex items-center gap-2">
+          <input
+            ref={nameInputRef}
+            type="text"
+            maxLength={36}
+            value={nameDraft}
+            onChange={e=>setNameDraft(e.target.value)}
+            placeholder="Enter your name (default: User)"
+            className="input-base flex-1 py-1.5 text-sm"
+          />
+          <button type="submit" className="shrink-0 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+            {userName?'Update':'Save'}
+          </button>
+        </form>
+        <div className="pt-2 border-t border-blue-100/80 dark:border-white/10 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Name color</span>
+            <span className="text-slate-500 dark:text-slate-400">
+              {nameColor==='dynamic'
+                ?'3-Stop Gradient'
+                :NAME_COLOR_PRESETS.find(p=>p.id===nameColor)?.label||`Custom (${nameColor.toUpperCase()})`}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              aria-pressed={nameColor==='dynamic'}
+              onClick={()=>{updateNameColor('dynamic');notify('3-stop gradient enabled','info')}}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition active:scale-95 ${
+                nameColor==='dynamic'
+                  ?'border-blue-500 bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-sm'
+                  :'border-blue-200/75 dark:border-white/15 bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-blue-50'
+              }`}
+            >
+              <Sparkles size={11}/>
+              <span>Gradient</span>
+            </button>
+            {NAME_COLOR_PRESETS.map(p=>{
+              const active=nameColor===p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  title={p.label}
+                  aria-label={p.label}
+                  aria-pressed={active}
+                  onClick={()=>{updateNameColor(p.id);notify(`${p.label} name color selected`,'info')}}
+                  style={{backgroundColor:p.hex}}
+                  className={`w-7 h-7 rounded-full border border-slate-300/80 dark:border-white/30 flex items-center justify-center transition active:scale-90 ${active?'ring-2 ring-blue-600 dark:ring-sky-400 ring-offset-2 ring-offset-white dark:ring-offset-[#070c18] scale-105':'hover:scale-105'}`}
+                >
+                  {active&&<Check size={12} className="text-slate-900" strokeWidth={2.8}/>}
+                </button>
+              );
+            })}
+            <label
+              title="Pick any custom solid color"
+              className={`relative w-7 h-7 rounded-full cursor-pointer border border-slate-300/80 dark:border-white/30 flex items-center justify-center transition active:scale-90 ${
+                nameColor.startsWith('#')
+                  ?'ring-2 ring-blue-600 dark:ring-sky-400 ring-offset-2 ring-offset-white dark:ring-offset-[#070c18] scale-105'
+                  :'hover:scale-105'
+              }`}
+              style={{background:nameColor.startsWith('#')?nameColor:'conic-gradient(from 0deg,#ef4444,#f59e0b,#10b981,#06b6d4,#6366f1,#ec4899,#ef4444)'}}
+            >
+              <input
+                type="color"
+                aria-label="Custom universal solid name color"
+                value={nameColor.startsWith('#')?nameColor:'#7dd3fc'}
+                onChange={e=>updateNameColor(e.target.value)}
+                className="sr-only"
+              />
+              {nameColor.startsWith('#')&&<Check size={12} className="text-slate-900 drop-shadow-[0_0_2px_#fff]" strokeWidth={2.8}/>}
+            </label>
+          </div>
+          {nameColor==='dynamic'&&(()=>{
+            const gradientDirty=
+              gradientDraft[0].toLowerCase()!==nameGradient[0].toLowerCase()||
+              gradientDraft[1].toLowerCase()!==nameGradient[1].toLowerCase()||
+              gradientDraft[2].toLowerCase()!==nameGradient[2].toLowerCase();
+            return (
+              <div className="animate-accordion mt-2 rounded-2xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] p-2.5 space-y-2.5">
+                <div
+                  aria-hidden="true"
+                  className="h-2.5 w-full rounded-full border border-white/60 dark:border-white/15 shadow-inner"
+                  style={{background:`linear-gradient(90deg, ${gradientDraft[0]} 0%, ${gradientDraft[1]} 50%, ${gradientDraft[2]} 100%)`}}
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Start','Middle','End'] as const).map((stopLabel,idx)=>{
+                    const stopIdx=idx as 0|1|2;
+                    const hex=gradientDraft[stopIdx];
+                    return (
+                      <label key={stopLabel} className="cursor-pointer rounded-xl border border-blue-200/80 dark:border-white/15 bg-white/85 dark:bg-[#0b1222]/85 px-2 py-1.5 flex items-center gap-2 hover:border-blue-400 transition">
+                        <span
+                          className="w-5 h-5 rounded-lg border border-slate-300/80 dark:border-white/25 shrink-0 shadow-sm"
+                          style={{backgroundColor:hex}}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-none">{stopLabel}</span>
+                          <span className="mt-0.5 block text-[10px] font-bold uppercase text-slate-800 dark:text-slate-100 tabular-nums truncate">{hex}</span>
+                        </span>
+                        <input
+                          type="color"
+                          aria-label={`${stopLabel} gradient color`}
+                          value={hex}
+                          onChange={e=>updateNameGradientStop(stopIdx,e.target.value)}
+                          className="sr-only"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {GRADIENT_PRESETS.map(gp=>{
+                      const active=gp.stops[0].toLowerCase()===gradientDraft[0].toLowerCase()&&gp.stops[1].toLowerCase()===gradientDraft[1].toLowerCase()&&gp.stops[2].toLowerCase()===gradientDraft[2].toLowerCase();
+                      return (
+                        <button
+                          key={gp.label}
+                          type="button"
+                          onClick={()=>setGradientDraft(gp.stops)}
+                          className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold transition active:scale-95 ${
+                            active
+                              ?'border-blue-500 bg-white dark:bg-sky-500/20 text-blue-700 dark:text-sky-200 shadow-sm'
+                              :'border-blue-200/70 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="w-3.5 h-2 rounded-full" style={{background:`linear-gradient(90deg, ${gp.stops[0]}, ${gp.stops[1]}, ${gp.stops[2]})`}}/>
+                          <span>{gp.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={()=>commitGradient(gradientDraft)}
+                    className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95 ${
+                      gradientDirty
+                        ?'bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-sm shadow-blue-500/25'
+                        :'border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    <Check size={12} strokeWidth={2.5}/>
+                    <span>{gradientDirty?'Set':'Saved'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </section>
       {shouldBackupNudge()&&<div className="text-xs border border-amber-300 bg-amber-50/90 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 rounded-xl p-2.5">Backup recommended · your last JSON backup is over 30 days old</div>}
       <section className="panel flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -782,7 +1037,7 @@ function Tracker(){
 }
 
 function HomeDashboard({
-  month,storeMonths,total,todayTotal,left,budgetPct,dueTodoCount,visibleColumns,flashKey,walletVersion,onNavigate,onQuickAdd,onQuickAddForDate,onBackToday
+  month,storeMonths,total,todayTotal,left,budgetPct,dueTodoCount,visibleColumns,flashKey,walletVersion,userName,nameColor,nameGradient,onEditName,onNavigate,onQuickAdd,onQuickAddForDate,onBackToday
 }:{
   month:ReturnType<typeof getActiveMonth>;
   storeMonths:Store['months'];
@@ -794,12 +1049,26 @@ function HomeDashboard({
   visibleColumns:Store['schema']['columns'];
   flashKey:number;
   walletVersion:number;
+  userName:string;
+  nameColor:string;
+  nameGradient:[string,string,string];
+  onEditName:()=>void;
   onNavigate:(t:Tab)=>void;
   onQuickAdd:()=>void;
   onQuickAddForDate:(date:string)=>void;
   onBackToday:()=>void;
 }){
   const [calendarOpen,setCalendarOpen]=useState(false);
+  const [nowHour,setNowHour]=useState(()=>new Date().getHours());
+  useEffect(()=>{
+    const syncHour=()=>setNowHour(new Date().getHours());
+    const id=window.setInterval(syncHour,60000);
+    const onVis=()=>{if(document.visibilityState==='visible')syncHour()};
+    document.addEventListener('visibilitychange',onVis);
+    return()=>{window.clearInterval(id);document.removeEventListener('visibilitychange',onVis)};
+  },[]);
+  const greeting=nowHour<12?'Good Morning':nowHour<17?'Good Afternoon':'Good Evening';
+  const nameColorProps=getNameColorProps(nameColor,nameGradient);
   const [todayEventsCount,setTodayEventsCount]=useState(()=>{
     try{
       const raw=localStorage.getItem('calendarEvents.v1');
@@ -887,11 +1156,26 @@ function HomeDashboard({
         <span className="animate-twinkle absolute left-[26%] bottom-[28%] w-[2px] h-[2px] rounded-full bg-sky-100/50" style={{animationDelay:'2.1s'}}/>
         <span className="animate-twinkle absolute right-[20%] bottom-[24%] w-[2px] h-[2px] rounded-full bg-white/55 shadow-[0_0_4px_rgba(255,255,255,0.5)]" style={{animationDelay:'0.4s'}}/>
       </span>
-      <div className="relative z-10 px-4 pt-2.5 pb-2.5 space-y-1.5">
-        <div className="flex items-start justify-between gap-2">
+      <div className="relative z-10 px-4 pt-3 pb-3 space-y-2">
+        <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/15">
           <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
-            <strong className="mt-0.5 block text-[26px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
+            <div className="flex items-center gap-1.5">
+              <h1 style={nameColorProps.style} className={`truncate text-[21px] sm:text-2xl font-black tracking-tight leading-tight drop-shadow-sm ${nameColorProps.className}`}>
+                Hi {userName||'User'}
+              </h1>
+              {!userName&&(
+                <button
+                  type="button"
+                  onClick={onEditName}
+                  aria-label="Add your name in Settings"
+                  title="Add your name"
+                  className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white inline-flex items-center justify-center shrink-0 active:scale-90 transition"
+                >
+                  <Pencil size={11}/>
+                </button>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs font-semibold text-sky-200/95">{greeting}</p>
           </div>
           <button
             type="button"
@@ -905,6 +1189,11 @@ function HomeDashboard({
             <CalendarDays size={20} strokeWidth={2.2} className="relative z-10 animate-cal-float group-hover:scale-110 transition-transform"/>
             {(todayEventsCount>0||dueTodoCount>0)&&<span className="absolute -top-1 -right-1 z-20 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white animate-pulse"/>}
           </button>
+        </div>
+
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
+          <strong className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
         </div>
 
         <div className="grid grid-cols-3 gap-2 pt-0.5">
