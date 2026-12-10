@@ -397,10 +397,10 @@ export function DailyExpenseTracker({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenSheet()}
+                onClick={jumpToReport}
                 className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-sky-500/20 transition"
               >
-                Custom
+                ↓ Report
               </button>
             </div>
           </div>

@@ -274,7 +274,7 @@ function Tracker(){
     return true;
   }
 
-  return <div className={`relative ${tab==='home'?'h-[100dvh] overflow-hidden flex flex-col':'min-h-screen pb-32'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
+  return <div className={`relative ${tab==='home'?'fixed inset-0 overflow-hidden overscroll-none flex flex-col':'min-h-screen pb-32'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
     {splash!=='done'&&<div key={splashRun} onClick={()=>setSplash('done')} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
       {/* Full-screen sweeping flight trail (exact -12vw,78vh -> 112vw,18vh path) */}
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none fixed inset-0 w-full h-full">
@@ -519,7 +519,7 @@ function Tracker(){
     </div>}
 
     <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'overflow-x-hidden'}>
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-2 pb-[calc(84px+env(safe-area-inset-bottom))] flex flex-col justify-between gap-2`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-2.5 pb-[calc(104px+env(safe-area-inset-bottom))] flex flex-col gap-2.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -879,11 +879,11 @@ function HomeDashboard({
     <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} hero-card relative overflow-hidden rounded-[24px] border border-white/30 bg-gradient-to-br from-blue-800/80 via-blue-600/75 to-sky-500/75 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] dark:border-sky-300/25 dark:from-[#0f2557]/85 dark:via-[#1d4ed8]/80 dark:to-[#0284c7]/80`}>
       <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15"/>
       <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20"/>
-      <div className="relative z-10 px-4 pt-3 pb-2.5 space-y-2">
+      <div className="relative z-10 px-4 pt-2.5 pb-2.5 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <span className="block text-[11px] font-medium text-blue-100">{formatMonthLabel(month.monthKey)} · Total spend</span>
-            <strong className="mt-0.5 block text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-white">{formatINR(total)}</strong>
+            <strong className="mt-0.5 block text-[26px] font-extrabold leading-tight tracking-tight tabular-nums text-white">{formatINR(total)}</strong>
           </div>
           <button
             type="button"
@@ -929,8 +929,8 @@ function HomeDashboard({
     </section>
 
     {/* Compact 2x2 Module Shortcuts */}
-    <div className="grid grid-cols-2 gap-2">
-      <button onClick={()=>onNavigate('expenses')} className="panel !p-2.5 group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+    <div className="shrink-0 grid grid-cols-2 gap-2.5">
+      <button onClick={()=>onNavigate('expenses')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center shrink-0">
           <Receipt size={17}/>
         </span>
@@ -941,7 +941,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('salary')} className="panel !p-2.5 group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('salary')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25 flex items-center justify-center shrink-0">
           <Wallet size={17}/>
         </span>
@@ -952,7 +952,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('todos')} className="panel !p-2.5 group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('todos')} className="panel !py-3.5 !px-3 min-h-[64px] group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-500/25 flex items-center justify-center shrink-0">
           <CheckSquare size={17}/>
         </span>
@@ -967,7 +967,7 @@ function HomeDashboard({
         )}
       </button>
 
-      <button onClick={()=>onNavigate('stats')} className="panel !p-2.5 group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('stats')} className="panel !py-3.5 !px-3 min-h-[64px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-600 text-white shadow-sm shadow-cyan-500/25 flex items-center justify-center shrink-0">
           <BarChart3 size={17}/>
         </span>
@@ -980,12 +980,12 @@ function HomeDashboard({
     </div>
 
     {/* Compact Utility Shortcuts */}
-    <div className="grid grid-cols-2 gap-2">
-      <button onClick={()=>onNavigate('history')} className="panel !py-1.5 !px-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+    <div className="shrink-0 grid grid-cols-2 gap-2.5">
+      <button onClick={()=>onNavigate('history')} className="panel !py-2.5 !px-3 min-h-[42px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <History size={14} className="text-blue-600 dark:text-sky-400"/>
         <span>Month History</span>
       </button>
-      <button onClick={()=>onNavigate('settings')} className="panel !py-1.5 !px-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+      <button onClick={()=>onNavigate('settings')} className="panel !py-2.5 !px-3 min-h-[42px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <Settings size={14} className="text-slate-600 dark:text-slate-300"/>
         <span>Settings</span>
       </button>
@@ -996,11 +996,11 @@ function HomeDashboard({
 
     <aside
       style={{'--quote-bg-light':quoteTheme.lightBg,'--quote-bg-dark':quoteTheme.darkBg} as React.CSSProperties}
-      className={`quote-spotlight quote-sheen relative overflow-hidden rounded-2xl border px-3 py-2 transition-all duration-500 ${quoteTheme.border} ${quoteTheme.shadow}`}
+      className={`shrink-0 quote-spotlight quote-sheen relative overflow-hidden rounded-2xl border px-3 py-2 transition-all duration-500 ${quoteTheme.border} ${quoteTheme.shadow}`}
     >
       <span aria-hidden="true" className="pointer-events-none select-none absolute -top-2 right-3 text-5xl font-serif leading-none text-white/[0.08]">“</span>
       <span aria-hidden="true" className={`pointer-events-none absolute -bottom-6 -left-6 w-20 h-20 rounded-full blur-xl ${quoteTheme.glow}`}/>
-      <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5">
+      <div className="relative z-10 flex items-center justify-between gap-2 mb-1">
         <span className={`inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide ${quoteTheme.pillText}`}>
           <Heart size={10} className={`${quoteTheme.heart} animate-pulse`}/>
           Gentle Reminder
@@ -1010,7 +1010,7 @@ function HomeDashboard({
           — {dailyQuote.author}
         </span>
       </div>
-      <p className="relative z-10 text-[11.5px] leading-snug font-medium text-white/95 line-clamp-2">
+      <p className="relative z-10 text-[11px] leading-snug font-medium text-white/95 line-clamp-2">
         “{dailyQuote.text}”
       </p>
     </aside>

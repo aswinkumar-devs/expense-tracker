@@ -208,7 +208,7 @@ export function DailyNatureBanner({ compact = false }: { compact?: boolean }) {
   const showPhoto = Boolean(scene.imageUrl && !imgFailed);
 
   return (
-    <figure className={`relative ${compact ? 'h-28' : 'h-40'} w-full overflow-hidden rounded-2xl border border-blue-200/75 shadow-[0_10px_26px_-8px_rgba(15,23,42,0.24)] dark:border-blue-400/20 dark:shadow-[0_12px_30px_-8px_rgba(56,189,248,0.18)]`}>
+    <figure className={`relative ${compact ? 'flex-1 min-h-[140px] max-h-72' : 'h-40'} w-full overflow-hidden rounded-2xl border border-blue-200/75 shadow-[0_10px_26px_-8px_rgba(15,23,42,0.24)] dark:border-blue-400/20 dark:shadow-[0_12px_30px_-8px_rgba(56,189,248,0.18)]`}>
       <ScenicArtwork id={scene.categoryId} />
 
       {showPhoto && (
@@ -229,7 +229,7 @@ export function DailyNatureBanner({ compact = false }: { compact?: boolean }) {
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/30"
       />
 
-      <div className="relative z-10 flex h-full flex-col justify-between p-3">
+      <div className={`relative z-10 flex h-full flex-col justify-between ${compact ? 'p-2.5' : 'p-3'}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 px-2.5 py-0.5 text-[10px] font-semibold text-white">
             <CategoryIcon id={scene.categoryId} />

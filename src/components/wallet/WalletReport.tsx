@@ -99,7 +99,7 @@ function WalletDonut({
           fill="none"
           stroke="currentColor"
           strokeWidth={stroke}
-          className="text-white/15"
+          className="text-sky-200/75 dark:text-white/15"
         />
         {hasAny && leftLen > 0.5 && (
           <circle
@@ -107,7 +107,7 @@ function WalletDonut({
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="#38bdf8"
+            stroke="#0ea5e9"
             strokeWidth={stroke}
             strokeDasharray={`${leftLen} ${circ}`}
             strokeDashoffset={-(expLen + savLen)}
@@ -127,7 +127,7 @@ function WalletDonut({
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="#34d399"
+            stroke="#10b981"
             strokeWidth={stroke}
             strokeDasharray={`${savLen} ${circ}`}
             strokeDashoffset={-expLen}
@@ -147,7 +147,7 @@ function WalletDonut({
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="#fb7185"
+            stroke="#f43f5e"
             strokeWidth={stroke}
             strokeDasharray={`${expLen} ${circ}`}
             strokeDashoffset={0}
@@ -163,10 +163,10 @@ function WalletDonut({
         )}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <b className="text-sm leading-none text-white tabular-nums">
+        <b className="text-sm leading-none text-slate-900 dark:text-white tabular-nums">
           {hasAny ? `${savePct}%` : '—'}
         </b>
-        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-sky-100/80">
+        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-300">
           Saved
         </span>
       </div>
@@ -266,30 +266,30 @@ export function WalletReport({
   }
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-white/25 bg-gradient-to-br from-indigo-900/90 via-blue-800/85 to-teal-700/80 dark:from-[#0f172a]/95 dark:via-[#1e1b4b]/90 dark:to-[#0f3a4a]/90 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(30,58,138,0.45),inset_0_1px_0_rgba(255,255,255,0.28)]">
+    <section className="relative overflow-hidden rounded-3xl border border-sky-200/80 dark:border-sky-400/20 bg-gradient-to-br from-sky-100/90 via-blue-50/85 to-white/95 dark:from-slate-900/90 dark:via-[#0c1b33]/85 dark:to-slate-900/90 backdrop-blur-xl text-slate-900 dark:text-white shadow-[0_14px_34px_-10px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_14px_34px_-10px_rgba(0,0,0,0.65)]">
       <div
         aria-hidden="true"
-        className="animate-bubble-a pointer-events-none absolute -top-14 -right-12 w-44 h-44 rounded-full bg-cyan-300/15 blur-xl"
+        className="animate-bubble-a pointer-events-none absolute -top-14 -right-12 w-44 h-44 rounded-full bg-sky-300/25 dark:bg-sky-400/10 blur-xl"
       />
       <div
         aria-hidden="true"
-        className="animate-bubble-b pointer-events-none absolute -bottom-16 -left-10 w-40 h-40 rounded-full bg-violet-300/15 blur-xl"
+        className="animate-bubble-b pointer-events-none absolute -bottom-16 -left-10 w-40 h-40 rounded-full bg-indigo-200/25 dark:bg-indigo-400/10 blur-xl"
       />
 
       {/* Report Header */}
-      <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-white/15">
+      <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-sky-200/60 dark:border-white/10">
         <div>
-          <h2 className="text-xs font-bold text-white flex items-center gap-1.5">
-            <Sparkles size={13} className="text-cyan-300" />
+          <h2 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Sparkles size={13} className="text-sky-600 dark:text-sky-400" />
             Monthly Report
           </h2>
-          <p className="text-[10px] font-medium text-sky-100/80">{formatMonthLabel(monthKey)} summary</p>
+          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-300">{formatMonthLabel(monthKey)} summary</p>
         </div>
         <div className="relative flex items-center gap-1.5">
           <button
             type="button"
             onClick={onExportCSV}
-            className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 hover:bg-white/25 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition"
+            className="inline-flex items-center gap-1 rounded-full border border-sky-200/80 dark:border-white/15 bg-white/75 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 backdrop-blur-sm transition"
           >
             <Download size={12} /> CSV
           </button>
@@ -298,7 +298,7 @@ export function WalletReport({
             aria-label="More wallet actions"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((o) => !o)}
-            className="w-[30px] h-[30px] rounded-full inline-flex items-center justify-center border border-white/25 bg-white/15 hover:bg-white/25 text-white backdrop-blur-sm transition"
+            className="w-[30px] h-[30px] rounded-full inline-flex items-center justify-center border border-sky-200/80 dark:border-white/15 bg-white/75 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 backdrop-blur-sm transition"
           >
             <MoreVertical size={14} />
           </button>
@@ -371,11 +371,11 @@ export function WalletReport({
 
       {/* Animated Segmented Control */}
       <div className="relative z-10 px-4 pt-3">
-        <div className="relative grid grid-cols-3 p-1 rounded-2xl bg-white/12 border border-white/20 backdrop-blur-sm">
+        <div className="relative grid grid-cols-3 p-1 rounded-2xl bg-sky-100/75 dark:bg-white/10 border border-sky-200/70 dark:border-white/15 backdrop-blur-sm">
           <span
             aria-hidden="true"
             style={{ transform: `translateX(${activeIdx * 100}%)` }}
-            className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-xl bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-xl bg-white dark:bg-sky-500/25 shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
           />
           {reportTabs.map((t) => (
             <button
@@ -384,8 +384,8 @@ export function WalletReport({
               onClick={() => setReportTab(t.id)}
               className={`relative z-10 py-1.5 text-[11px] font-semibold transition-colors ${
                 reportTab === t.id
-                  ? 'text-indigo-950 font-bold'
-                  : 'text-white/80 hover:text-white'
+                  ? 'text-blue-700 dark:text-sky-200 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {t.label}
@@ -408,41 +408,41 @@ export function WalletReport({
               />
               <div className="flex-1 min-w-0 space-y-1 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-sky-100/80">Monthly Salary</span>
-                  <span className="font-semibold tabular-nums text-white">{formatINR(salary)}</span>
+                  <span className="text-slate-600 dark:text-slate-300">Monthly Salary</span>
+                  <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{formatINR(salary)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sky-100/80">Extra Income</span>
-                  <span className="font-semibold tabular-nums text-cyan-200">
+                  <span className="text-slate-600 dark:text-slate-300">Extra Income</span>
+                  <span className="font-semibold tabular-nums text-blue-600 dark:text-sky-300">
                     +{formatINR(extraIncome)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-sky-100/80">
-                    <span className="w-2 h-2 rounded-full bg-rose-400" />
+                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
                     Expenses
                   </span>
-                  <span className="font-semibold tabular-nums text-rose-200">
+                  <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-300">
                     -{formatINR(totalExpenses)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-sky-100/80">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     Savings
                   </span>
-                  <span className="font-semibold tabular-nums text-emerald-200">
+                  <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-300">
                     {formatINR(totalSavings)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between pt-1 border-t border-white/15">
-                  <span className="flex items-center gap-1.5 font-semibold text-white">
-                    <span className="w-2 h-2 rounded-full bg-sky-300" />
+                <div className="flex items-center justify-between pt-1 border-t border-sky-200/60 dark:border-white/10">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
+                    <span className="w-2 h-2 rounded-full bg-sky-500" />
                     Net Balance
                   </span>
                   <b
                     className={`tabular-nums ${
-                      cashInHand < 0 ? 'text-rose-200' : 'text-white'
+                      cashInHand < 0 ? 'text-rose-600 dark:text-rose-300' : 'text-slate-950 dark:text-white'
                     }`}
                   >
                     {formatINR(cashInHand)}
@@ -452,18 +452,18 @@ export function WalletReport({
             </div>
 
             {/* Savings Goal Progress */}
-            <div className="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm px-3 py-2.5 space-y-1.5">
+            <div className="rounded-2xl border border-sky-200/60 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                  <Target size={13} className="text-emerald-300" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-white">
+                  <Target size={13} className="text-emerald-500" />
                   Savings Goal
                 </span>
                 {savingsGoal > 0 ? (
                   <span
                     className={`text-[11px] font-semibold ${
                       goalReached
-                        ? 'inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2 py-0.5 text-emerald-200 animate-goal-shine'
-                        : 'text-sky-100/90'
+                        ? 'inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-600 dark:text-emerald-300 animate-goal-shine'
+                        : 'text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {goalReached ? 'Goal Reached!' : `${goalPct}% · ${formatINR(savingsGoal - totalSavings)} left`}
@@ -472,16 +472,16 @@ export function WalletReport({
                   <button
                     type="button"
                     onClick={onEditGoal}
-                    className="text-[11px] font-semibold text-emerald-200 hover:text-white hover:underline"
+                    className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:underline"
                   >
                     Set target →
                   </button>
                 )}
               </div>
               {savingsGoal > 0 && (
-                <div className="h-1.5 bg-white/15 rounded-full overflow-hidden">
+                <div className="h-1.5 bg-sky-100 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="progress-shimmer h-full bg-gradient-to-r from-emerald-300 via-teal-200 to-white rounded-full transition-all duration-500"
+                    className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
                     style={{ width: `${goalPct}%` }}
                   />
                 </div>
@@ -490,33 +490,33 @@ export function WalletReport({
 
             {/* 2x2 Clean Insights */}
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm px-3 py-2">
-                <span className="block text-[10px] font-medium text-sky-100/75">Savings Rate</span>
+              <div className="rounded-2xl border border-sky-200/60 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-2">
+                <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-300">Savings Rate</span>
                 <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                  <b className="text-sm text-emerald-200 tabular-nums">{saveRate}%</b>
-                  <span className="text-[10px] font-medium text-sky-100/80">{saveHealth}</span>
+                  <b className="text-sm text-emerald-600 dark:text-emerald-300 tabular-nums">{saveRate}%</b>
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-300">{saveHealth}</span>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm px-3 py-2">
-                <span className="block text-[10px] font-medium text-sky-100/75">
+              <div className="rounded-2xl border border-sky-200/60 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-2">
+                <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-300">
                   {isCurrentMonth ? `Safe Spend (${remainingDays}d left)` : 'Daily Avg Spend'}
                 </span>
-                <b className="mt-0.5 block text-sm text-white tabular-nums">
+                <b className="mt-0.5 block text-sm text-slate-900 dark:text-white tabular-nums">
                   {formatINR(isCurrentMonth ? dailySafeSpend : dailyAvgSpend)}/day
                 </b>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm px-3 py-2">
-                <span className="block text-[10px] font-medium text-sky-100/75">Top Expense</span>
-                <b className="mt-0.5 block truncate text-xs text-white">
+              <div className="rounded-2xl border border-sky-200/60 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-2">
+                <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-300">Top Expense</span>
+                <b className="mt-0.5 block truncate text-xs text-slate-900 dark:text-white">
                   {topExpenseCat ? `${topExpenseCat.category} · ${formatINR(topExpenseCat.total)}` : '—'}
                 </b>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm px-3 py-2">
-                <span className="block text-[10px] font-medium text-sky-100/75">Peak Spend Day</span>
-                <b className="mt-0.5 block truncate text-xs text-white">
+              <div className="rounded-2xl border border-sky-200/60 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-sm px-3 py-2">
+                <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-300">Peak Spend Day</span>
+                <b className="mt-0.5 block truncate text-xs text-slate-900 dark:text-white">
                   {peakSpendDay ? `${shortDayLabel(peakSpendDay[0])} · ${formatINR(peakSpendDay[1])}` : '—'}
                 </b>
               </div>
@@ -527,7 +527,7 @@ export function WalletReport({
         {reportTab === 'categories' && (
           <div key="rep-cats" className="animate-tab-in space-y-2.5">
             {categoryBreakdown.length === 0 ? (
-              <p className="py-6 text-center text-xs text-sky-100/80">
+              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-300">
                 Log expenses or savings to see category analytics.
               </p>
             ) : (
@@ -541,15 +541,15 @@ export function WalletReport({
                         onClick={() => setCatFilter(k)}
                         className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
                           catFilter === k
-                            ? 'bg-white text-indigo-950 shadow-sm'
-                            : 'text-white/80 hover:bg-white/10 hover:text-white'
+                            ? 'bg-white text-blue-700 shadow-sm dark:bg-sky-500/20 dark:text-sky-300'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10'
                         }`}
                       >
                         {k === 'all' ? 'All' : k === 'expense' ? 'Expenses' : 'Savings'}
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] font-medium text-sky-100/75">Tap to filter ledger</span>
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-300">Tap to filter ledger</span>
                 </div>
 
                 <div className="space-y-2">
@@ -562,29 +562,29 @@ export function WalletReport({
                         key={`${item.kind}-${item.category}`}
                         type="button"
                         onClick={() => onToggleCategoryFilter(item.category)}
-                        className={`w-full text-left rounded-2xl p-2.5 transition ${
+                        className={`w-full text-left rounded-2xl border p-2.5 transition ${
                           isActive
-                            ? 'bg-white/20 ring-1 ring-white/50'
-                            : 'bg-white/10 hover:bg-white/15'
+                            ? 'bg-white dark:bg-sky-500/15 border-sky-300 dark:border-sky-400/40 ring-1 ring-sky-300/60'
+                            : 'bg-white/70 dark:bg-white/5 border-sky-200/50 dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/10'
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="flex items-center gap-1.5 font-medium text-white truncate">
-                            <Tag size={11} className={item.kind === 'saving' ? 'text-emerald-300' : 'text-rose-300'} />
+                          <span className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-100 truncate">
+                            <Tag size={11} className={item.kind === 'saving' ? 'text-emerald-500' : 'text-rose-500'} />
                             <span className="truncate">{item.category}</span>
-                            <span className="text-[10px] text-sky-100/75 font-normal">({item.count}x)</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-300 font-normal">({item.count}x)</span>
                           </span>
-                          <b className="tabular-nums shrink-0 ml-2 text-white">
+                          <b className="tabular-nums shrink-0 ml-2 text-slate-900 dark:text-white">
                             {formatINR(item.total)}{' '}
-                            {sharePct > 0 && <span className="text-[10px] font-normal text-sky-100/75">({sharePct}%)</span>}
+                            {sharePct > 0 && <span className="text-[10px] font-normal text-slate-500 dark:text-slate-300">({sharePct}%)</span>}
                           </b>
                         </div>
-                        <div className="h-1.5 bg-white/15 rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-sky-100 dark:bg-white/10 rounded-full overflow-hidden">
                           <div
                             className={`animate-bar-right h-full rounded-full ${
                               item.kind === 'saving'
-                                ? 'bg-gradient-to-r from-emerald-300 to-teal-200'
-                                : 'bg-gradient-to-r from-rose-300 to-amber-200'
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                                : 'bg-gradient-to-r from-rose-500 to-amber-400'
                             }`}
                             style={{ width: `${barPct}%`, animationDelay: `${idx * 35}ms` }}
                           />
@@ -593,7 +593,7 @@ export function WalletReport({
                     );
                   })}
                   {visibleCats.length === 0 && (
-                    <p className="py-4 text-center text-xs text-sky-100/80">No entries in this view.</p>
+                    <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-300">No entries in this view.</p>
                   )}
                 </div>
               </>
@@ -603,7 +603,7 @@ export function WalletReport({
 
         {reportTab === 'accounts' && (
           <div key="rep-accs" className="animate-tab-in space-y-2">
-            <div className="divide-y divide-white/15">
+            <div className="divide-y divide-sky-200/60 dark:divide-white/10">
               {accountSummary.map((row) => {
                 const isCustom = !DEFAULT_ACCOUNTS.includes(row.account);
                 const isActive = activeAccountFilter === row.account;
@@ -611,7 +611,7 @@ export function WalletReport({
                   <div
                     key={row.account}
                     className={`flex items-center justify-between gap-2 py-2 px-2 rounded-xl transition ${
-                      isActive ? 'bg-white/15' : ''
+                      isActive ? 'bg-white/85 dark:bg-sky-500/15' : ''
                     }`}
                   >
                     <button
@@ -619,12 +619,12 @@ export function WalletReport({
                       onClick={() => onToggleAccountFilter(row.account)}
                       className="min-w-0 flex-1 text-left flex items-center gap-2.5"
                     >
-                      <span className="w-8 h-8 rounded-xl bg-white/15 text-cyan-200 flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-xl bg-white dark:bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-200/60 dark:border-transparent flex items-center justify-center shrink-0">
                         <Landmark size={14} />
                       </span>
                       <div className="min-w-0">
-                        <b className="block truncate text-xs text-white">{row.account}</b>
-                        <span className="block text-[10px] font-medium text-sky-100/75 tabular-nums">
+                        <b className="block truncate text-xs text-slate-900 dark:text-white">{row.account}</b>
+                        <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-300 tabular-nums">
                           In {formatINR(row.inflow)} · Out {formatINR(row.outflow)}
                         </span>
                       </div>
@@ -632,7 +632,7 @@ export function WalletReport({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <b
                         className={`text-xs tabular-nums ${
-                          row.net < 0 ? 'text-rose-200' : 'text-white'
+                          row.net < 0 ? 'text-rose-600 dark:text-rose-300' : 'text-slate-900 dark:text-white'
                         }`}
                       >
                         {formatINR(row.net)}
@@ -642,7 +642,7 @@ export function WalletReport({
                           type="button"
                           aria-label={`Remove ${row.account}`}
                           onClick={() => onRemoveAccount(row.account)}
-                          className="p-1 text-white/70 hover:text-rose-200 rounded"
+                          className="p-1 text-slate-500 hover:text-rose-500 rounded"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -666,12 +666,12 @@ export function WalletReport({
                     }
                   }}
                   placeholder="Account name (e.g. HDFC, GPay)…"
-                  className="flex-1 rounded-xl border border-white/25 bg-white/15 px-3 py-1.5 text-base sm:text-xs text-white placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-cyan-300/60"
+                  className="input-base flex-1 py-1 text-base sm:text-xs"
                 />
                 <button
                   type="button"
                   onClick={submitAccount}
-                  className="px-3 py-1 rounded-xl bg-white text-indigo-950 text-xs font-bold"
+                  className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-semibold"
                 >
                   Add
                 </button>
@@ -681,7 +681,7 @@ export function WalletReport({
                     setAddingAcc(false);
                     setNewAcc('');
                   }}
-                  className="px-2 py-1 text-xs text-white/80 hover:text-white"
+                  className="px-2 py-1 text-xs text-slate-600 dark:text-slate-300"
                 >
                   Cancel
                 </button>
@@ -690,7 +690,7 @@ export function WalletReport({
               <button
                 type="button"
                 onClick={() => setAddingAcc(true)}
-                className="w-full py-2 rounded-xl border border-dashed border-white/30 text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-center gap-1 transition"
+                className="w-full py-2 rounded-xl border border-dashed border-sky-300 dark:border-sky-400/25 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-white/60 dark:hover:bg-white/10 flex items-center justify-center gap-1 transition"
               >
                 <Plus size={13} /> Add Account
               </button>

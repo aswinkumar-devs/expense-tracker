@@ -857,10 +857,10 @@ export function SalaryTracker({
           <h2 className="glass-pill text-xs font-bold">Quick add</h2>
           <button
             type="button"
-            onClick={() => openAdd('expense')}
+            onClick={jumpToReport}
             className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-sky-500/20 transition"
           >
-            New entry
+            ↓ Report
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
