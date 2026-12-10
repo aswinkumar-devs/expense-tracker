@@ -208,7 +208,7 @@ export function DailyNatureBanner({ compact = false }: { compact?: boolean }) {
   const showPhoto = Boolean(scene.imageUrl && !imgFailed);
 
   return (
-    <figure className={`relative ${compact ? 'flex-1 min-h-[120px] max-h-96' : 'h-40'} w-full overflow-hidden rounded-2xl border border-blue-200/75 shadow-[0_10px_26px_-8px_rgba(15,23,42,0.24)] dark:border-blue-400/20 dark:shadow-[0_12px_30px_-8px_rgba(56,189,248,0.18)]`}>
+    <figure className={`relative ${compact ? 'flex-1 min-h-[205px] max-h-[480px]' : 'h-40'} w-full overflow-hidden rounded-2xl border border-blue-200/75 shadow-[0_10px_26px_-8px_rgba(15,23,42,0.24)] dark:border-blue-400/20 dark:shadow-[0_12px_30px_-8px_rgba(56,189,248,0.18)]`}>
       <ScenicArtwork id={scene.categoryId} />
 
       {showPhoto && (

@@ -335,18 +335,18 @@ export function DailyExpenseTracker({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <span className="block text-[10px] font-medium text-cyan-100/90">Today</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-amber-200">{formatINR(animToday)}</b>
+              <span className="block text-[10px] font-medium text-blue-100/90">Today</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(animToday)}</b>
             </div>
             <div>
-              <span className="block text-[10px] font-medium text-cyan-100/90">Left</span>
-              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-lime-200'}`}>
+              <span className="block text-[10px] font-medium text-blue-100/90">Left</span>
+              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-emerald-200'}`}>
                 {formatINR(animLeft)}
               </b>
             </div>
             <div>
-              <span className="block text-[10px] font-medium text-cyan-100/90">Avg / day</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-cyan-100">{formatINR(avg)}</b>
+              <span className="block text-[10px] font-medium text-blue-100/90">Avg / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-sky-100">{formatINR(avg)}</b>
             </div>
           </div>
 
@@ -364,7 +364,7 @@ export function DailyExpenseTracker({
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-            <span className={`truncate ${left < 0 ? 'text-rose-200' : 'text-lime-200'}`}>
+            <span className={`truncate ${left < 0 ? 'text-rose-200' : 'text-blue-50'}`}>
               {isCurrentMonth && month.budget > 0
                 ? left >= 0
                   ? `Safe ${formatINR(safeDaily)}/day`

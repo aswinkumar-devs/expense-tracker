@@ -519,7 +519,7 @@ function Tracker(){
     </div>}
 
     <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'overflow-x-hidden'}>
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-2 pb-[calc(98px+env(safe-area-inset-bottom))] flex flex-col gap-2`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(88px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -875,22 +875,30 @@ function HomeDashboard({
   return <>
     {month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={onBackToday} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}
 
-    {/* Whole Snapshot Hero Card */}
-    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} shrink-0 hero-card relative overflow-hidden rounded-[24px] border border-white/40 bg-gradient-to-br from-blue-500/90 via-sky-500/85 to-cyan-400/85 backdrop-blur-xl text-white shadow-[0_16px_38px_-8px_rgba(14,165,233,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] dark:border-cyan-300/35 dark:from-blue-600/90 dark:via-sky-500/85 dark:to-cyan-500/80`}>
-      <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/20"/>
-      <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-cyan-200/25"/>
-      <div className="relative z-10 px-4 pt-3.5 pb-3.5 space-y-2.5">
+    {/* Whole Snapshot Hero Card — Refined Navy-to-Calendar Blue with Natural Micro-Glitter */}
+    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} shrink-0 hero-card quote-sheen relative overflow-hidden rounded-[24px] border border-white/35 bg-gradient-to-br from-[#132f6b]/90 via-blue-700/85 to-sky-500/80 backdrop-blur-xl text-white shadow-[0_16px_38px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]`}>
+      <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15"/>
+      <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20"/>
+      {/* Tiny natural micro-glitter specks */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <span className="animate-twinkle absolute left-[16%] top-[22%] w-[2px] h-[2px] rounded-full bg-white/60 shadow-[0_0_4px_rgba(255,255,255,0.6)]"/>
+        <span className="animate-twinkle absolute left-[44%] top-[16%] w-[3px] h-[3px] rounded-full bg-sky-100/55 shadow-[0_0_5px_rgba(186,230,253,0.55)]" style={{animationDelay:'0.9s'}}/>
+        <span className="animate-twinkle absolute left-[68%] top-[36%] w-[2px] h-[2px] rounded-full bg-white/55" style={{animationDelay:'1.6s'}}/>
+        <span className="animate-twinkle absolute left-[26%] bottom-[28%] w-[2px] h-[2px] rounded-full bg-sky-100/50" style={{animationDelay:'2.1s'}}/>
+        <span className="animate-twinkle absolute right-[20%] bottom-[24%] w-[2px] h-[2px] rounded-full bg-white/55 shadow-[0_0_4px_rgba(255,255,255,0.5)]" style={{animationDelay:'0.4s'}}/>
+      </span>
+      <div className="relative z-10 px-4 pt-2.5 pb-2.5 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-cyan-50/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
-            <strong className="mt-0.5 block text-[30px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
+            <span className="block text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
+            <strong className="mt-0.5 block text-[26px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
           </div>
           <button
             type="button"
             onClick={()=>setCalendarOpen(true)}
             aria-label="Open calendar"
             title="Open calendar"
-            className="group relative shrink-0 w-13 h-10 px-3 rounded-2xl bg-gradient-to-br from-white via-sky-50 to-blue-100 text-blue-600 shadow-[0_8px_20px_-4px_rgba(15,23,42,0.28)] ring-2 ring-white/40 hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-200"
+            className="group relative shrink-0 w-13 h-10 px-3 rounded-2xl bg-gradient-to-br from-white via-sky-50 to-blue-100 text-blue-700 shadow-[0_8px_20px_-4px_rgba(2,6,23,0.45)] ring-2 ring-white/35 hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-200"
           >
             <span aria-hidden="true" className="animate-today-ripple pointer-events-none absolute inset-0 rounded-2xl border-2 border-white/60"/>
             <span aria-hidden="true" className="quote-sheen pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"/>
@@ -901,27 +909,27 @@ function HomeDashboard({
 
         <div className="grid grid-cols-3 gap-2 pt-0.5">
           <div>
-            <span className="block text-[10px] font-medium text-cyan-100/90">Today</span>
-            <b className="text-xs sm:text-sm font-bold tabular-nums text-amber-200">{formatINR(todayTotal)}</b>
+            <span className="block text-[10px] font-medium text-sky-200/80">Today</span>
+            <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(todayTotal)}</b>
           </div>
           <div>
-            <span className="block text-[10px] font-medium text-cyan-100/90">Wallet Bal</span>
-            <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-200':'text-cyan-100'}`}>{formatINR(walletBalance)}</b>
+            <span className="block text-[10px] font-medium text-sky-200/80">Wallet Bal</span>
+            <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-300':'text-sky-200'}`}>{formatINR(walletBalance)}</b>
           </div>
           <div>
-            <span className="block text-[10px] font-medium text-cyan-100/90">Saved</span>
-            <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-200">{formatINR(wallet.savings)}</b>
+            <span className="block text-[10px] font-medium text-sky-200/80">Saved</span>
+            <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(wallet.savings)}</b>
           </div>
         </div>
 
-        <div className="h-1.5 rounded-full bg-white/25 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
+        <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
 
         <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-          <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-200':'text-lime-200'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-300 shadow-[0_0_8px_#fda4af]':'bg-lime-300 shadow-[0_0_8px_#bef264]'}`}/>
+          <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-300':'text-emerald-200'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-400 shadow-[0_0_8px_#fb7185]':'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'}`}/>
             {left<0?`Over budget ${formatINR(Math.abs(left))}`:`Budget left ${formatINR(left)}`}
           </span>
-          <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/25 hover:bg-white/35 backdrop-blur-md border border-white/35 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
+          <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
             <Plus size={12}/> Quick log
           </button>
         </div>
@@ -929,8 +937,8 @@ function HomeDashboard({
     </section>
 
     {/* Compact 2x2 Module Shortcuts */}
-    <div className="shrink-0 grid grid-cols-2 gap-2.5">
-      <button onClick={()=>onNavigate('expenses')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+    <div className="shrink-0 grid grid-cols-2 gap-2">
+      <button onClick={()=>onNavigate('expenses')} className="panel !py-3 !px-3 min-h-[62px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center shrink-0">
           <Receipt size={17}/>
         </span>
@@ -941,7 +949,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('salary')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('salary')} className="panel !py-3 !px-3 min-h-[62px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25 flex items-center justify-center shrink-0">
           <Wallet size={17}/>
         </span>
@@ -952,7 +960,7 @@ function HomeDashboard({
         <ChevronRight size={14} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0"/>
       </button>
 
-      <button onClick={()=>onNavigate('todos')} className="panel !py-4 !px-3 min-h-[72px] group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('todos')} className="panel !py-3 !px-3 min-h-[62px] group relative flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-500/25 flex items-center justify-center shrink-0">
           <CheckSquare size={17}/>
         </span>
@@ -967,7 +975,7 @@ function HomeDashboard({
         )}
       </button>
 
-      <button onClick={()=>onNavigate('stats')} className="panel !py-4 !px-3 min-h-[72px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
+      <button onClick={()=>onNavigate('stats')} className="panel !py-3 !px-3 min-h-[62px] group flex items-center gap-2.5 text-left hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition-all">
         <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-600 text-white shadow-sm shadow-cyan-500/25 flex items-center justify-center shrink-0">
           <BarChart3 size={17}/>
         </span>
@@ -980,12 +988,12 @@ function HomeDashboard({
     </div>
 
     {/* Compact Utility Shortcuts */}
-    <div className="shrink-0 grid grid-cols-2 gap-2.5">
-      <button onClick={()=>onNavigate('history')} className="panel !py-3 !px-3 min-h-[46px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+    <div className="shrink-0 grid grid-cols-2 gap-2">
+      <button onClick={()=>onNavigate('history')} className="panel !py-2 !px-3 min-h-[38px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <History size={14} className="text-blue-600 dark:text-sky-400"/>
         <span>Month History</span>
       </button>
-      <button onClick={()=>onNavigate('settings')} className="panel !py-3 !px-3 min-h-[46px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
+      <button onClick={()=>onNavigate('settings')} className="panel !py-2 !px-3 min-h-[38px] flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-blue-300 dark:hover:border-sky-400/40 active:scale-[0.98] transition">
         <Settings size={14} className="text-slate-600 dark:text-slate-300"/>
         <span>Settings</span>
       </button>
@@ -996,7 +1004,7 @@ function HomeDashboard({
 
     <aside
       style={{'--quote-bg-light':quoteTheme.lightBg,'--quote-bg-dark':quoteTheme.darkBg} as React.CSSProperties}
-      className={`shrink-0 quote-spotlight quote-sheen relative overflow-hidden rounded-2xl border px-3 py-2 transition-all duration-500 ${quoteTheme.border} ${quoteTheme.shadow}`}
+      className={`shrink-0 quote-spotlight quote-sheen relative overflow-hidden rounded-2xl border px-3 py-1.5 transition-all duration-500 ${quoteTheme.border} ${quoteTheme.shadow}`}
     >
       <span aria-hidden="true" className="pointer-events-none select-none absolute -top-2 right-3 text-5xl font-serif leading-none text-white/[0.08]">“</span>
       <span aria-hidden="true" className={`pointer-events-none absolute -bottom-6 -left-6 w-20 h-20 rounded-full blur-xl ${quoteTheme.glow}`}/>

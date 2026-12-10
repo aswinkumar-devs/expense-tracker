@@ -700,10 +700,10 @@ export function SalaryTracker({
         <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15" />
         <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20" />
 
-        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3">
+        <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-3 [text-shadow:0_1px_2px_rgba(15,23,42,0.22)]">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <span className="block text-[11px] font-medium text-blue-100">
+              <span className="block text-[11px] font-medium text-indigo-100/90">
                 {formatMonthLabel(monthKey)} · Net balance
               </span>
               <strong className="mt-0.5 block text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-white">
@@ -765,16 +765,16 @@ export function SalaryTracker({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <span className="block text-[10px] font-medium text-indigo-100/85">Spent</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-300">{formatINR(animExpenses)}</b>
+              <span className="block text-[10px] font-medium text-indigo-100/90">Spent</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-100">{formatINR(animExpenses)}</b>
             </div>
             <div>
-              <span className="block text-[10px] font-medium text-indigo-100/85">Saved</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(animSavings)}</b>
+              <span className="block text-[10px] font-medium text-indigo-100/90">Saved</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-200">{formatINR(animSavings)}</b>
             </div>
             <div>
-              <span className="block text-[10px] font-medium text-indigo-100/85">Safe / day</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-cyan-200">
+              <span className="block text-[10px] font-medium text-indigo-100/90">Safe / day</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">
                 {isCurrentMonth && totalIncome > 0 ? formatINR(safeDaily) : formatINR(totalIncome)}
               </b>
             </div>
@@ -834,9 +834,9 @@ export function SalaryTracker({
                     setGoalInput(String(goal || ''));
                     setEditingGoal(true);
                   }}
-                  className="inline-flex items-center gap-1 font-semibold text-amber-200 hover:text-white transition"
+                  className="inline-flex items-center gap-1 font-semibold text-white hover:text-emerald-200 transition"
                 >
-                  <Target size={11} className="text-amber-300" />
+                  <Target size={11} className="text-emerald-200" />
                   <span>
                     {goal > 0 ? `Goal ${formatINR(goal)} (${goalPct}%)` : 'Set savings goal'}
                   </span>
