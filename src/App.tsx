@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, BarChart3, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, Heart, History, Home, Menu, PiggyBank, Plus, Receipt, RotateCcw, Settings, Sparkles, Sun, TrendingDown, TrendingUp, Upload, Wallet, Waves, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
@@ -82,11 +82,11 @@ const FLOATING_SHAPES=[
   {left:'90%',size:26,dur:'18s',delay:'-8s',kind:'solid',color:'bg-sky-300/35 dark:bg-indigo-500/25'},
 ];
 
-function FloatingShapes(){
+const FloatingShapes=memo(function FloatingShapes(){
   return <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
     {FLOATING_SHAPES.map((s,idx)=><span key={idx} style={{left:s.left,width:s.size,height:s.size,'--dur':s.dur,'--delay':s.delay} as React.CSSProperties} className={`float-shape ${s.kind==='outline'?'rounded-2xl border-2 bg-transparent':s.kind==='dot'?'rounded-full':'rounded-xl'} ${s.color}`}/>)}
   </div>;
-}
+});
 
 function Tracker(){
   const {notify}=useToast();
@@ -162,7 +162,7 @@ function Tracker(){
   const [splashRun,setSplashRun]=useState(0);
   const lastHomeTap=useRef(0);
   const swipeRef=useRef<{x:number;y:number;time:number;locked:'h'|'v'|null}|null>(null);
-  const [swipeX,setSwipeX]=useState(0);
+  const swipeWrapRef=useRef<HTMLDivElement>(null);
   const [flyAngle,setFlyAngle]=useState(()=>Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
 
   useEffect(()=>{
@@ -178,10 +178,27 @@ function Tracker(){
     const nextIdx=TAB_ORDER.indexOf(next);
     setTabDir(nextIdx>=curIdx?'right':'left');
     setTab(next);
-    window.scrollTo({top:0});
+    if(window.scrollY>0)window.scrollTo(0,0);
   }
 
-  function canSwipeTab(target:EventTarget|null,root:HTMLElement){
+  function resetSwipeTransform(animate:boolean){
+    const wrap=swipeWrapRef.current;
+    if(!wrap)return;
+    if(animate){
+      wrap.style.transition='transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
+      wrap.style.transform='translate3d(0, 0, 0)';
+      wrap.style.opacity='1';
+      wrap.style.willChange='auto';
+    }else{
+      wrap.style.transition='none';
+      wrap.style.transform='';
+      wrap.style.opacity='';
+      wrap.style.willChange='auto';
+    }
+  }
+
+  function canSwipeTab(target:EventTarget|null,root:HTMLElement,clientX:number){
+    if(clientX<18||clientX>window.innerWidth-18)return false;
     if(sheet||addChooserOpen||homeWalletKind||menuOpen||monthPickerOpen||clearConfirm)return false;
     if(document.querySelector('[role="dialog"], .fixed.inset-0.z-50'))return false;
     let el=target as HTMLElement|null;
@@ -196,7 +213,7 @@ function Tracker(){
   }
 
   function handleTabTouchStart(e:React.TouchEvent<HTMLDivElement>){
-    if(e.touches.length!==1||!canSwipeTab(e.target,e.currentTarget)){
+    if(e.touches.length!==1||!canSwipeTab(e.target,e.currentTarget,e.touches[0].clientX)){
       swipeRef.current=null;
       return;
     }
@@ -211,37 +228,59 @@ function Tracker(){
     const dx=t.clientX-s.x;
     const dy=t.clientY-s.y;
     if(!s.locked){
-      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
-      if(Math.abs(dy)>Math.abs(dx)*1.15){
+      if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+      if(Math.abs(dy)>Math.abs(dx)){
         s.locked='v';
         return;
       }
       s.locked='h';
+      if(swipeWrapRef.current){
+        swipeWrapRef.current.style.willChange='transform, opacity';
+      }
     }
-    if(s.locked==='h'){
+    if(s.locked==='h'&&swipeWrapRef.current){
       const idx=SWIPE_TABS.indexOf(tab);
       const canGoNext=dx<0&&idx>=0&&idx<SWIPE_TABS.length-1;
       const canGoPrev=dx>0&&(idx>0||idx===-1);
-      const factor=(canGoNext||canGoPrev)?0.28:0.08;
-      setSwipeX(Math.max(-56,Math.min(56,dx*factor)));
+      const factor=(canGoNext||canGoPrev)?0.32:0.08;
+      const offset=Math.max(-64,Math.min(64,dx*factor));
+      swipeWrapRef.current.style.transition='none';
+      swipeWrapRef.current.style.transform=`translate3d(${offset.toFixed(1)}px, 0, 0)`;
+      swipeWrapRef.current.style.opacity=(canGoNext||canGoPrev)?String((1-Math.min(0.18,Math.abs(offset)/260)).toFixed(3)):'1';
     }
   }
 
   function handleTabTouchEnd(e:React.TouchEvent<HTMLDivElement>){
     const s=swipeRef.current;
     swipeRef.current=null;
-    setSwipeX(0);
-    if(!s||s.locked!=='h'||e.changedTouches.length===0)return;
+    if(!s||s.locked!=='h'||e.changedTouches.length===0){
+      resetSwipeTransform(true);
+      return;
+    }
     const dx=e.changedTouches[0].clientX-s.x;
     const velocity=Math.abs(dx)/Math.max(1,Date.now()-s.time);
-    if(Math.abs(dx)<52&&!(Math.abs(dx)>26&&velocity>0.35))return;
-    const idx=SWIPE_TABS.indexOf(tab);
-    if(dx<0&&idx>=0&&idx<SWIPE_TABS.length-1){
-      switchTab(SWIPE_TABS[idx+1]);
-    }else if(dx>0){
-      if(idx>0)switchTab(SWIPE_TABS[idx-1]);
-      else if(idx===-1)switchTab('home');
+    const triggered=Math.abs(dx)>=48||(Math.abs(dx)>=24&&velocity>0.32);
+    if(triggered){
+      const idx=SWIPE_TABS.indexOf(tab);
+      if(dx<0&&idx>=0&&idx<SWIPE_TABS.length-1){
+        resetSwipeTransform(false);
+        switchTab(SWIPE_TABS[idx+1]);
+        return;
+      }
+      if(dx>0){
+        if(idx>0){
+          resetSwipeTransform(false);
+          switchTab(SWIPE_TABS[idx-1]);
+          return;
+        }
+        if(idx===-1){
+          resetSwipeTransform(false);
+          switchTab('home');
+          return;
+        }
+      }
     }
+    resetSwipeTransform(true);
   }
   function triggerBurst(label:string,sub?:string){
     const key=Date.now()+Math.random();
@@ -430,7 +469,7 @@ function Tracker(){
     return true;
   }
 
-  return <div className={`relative ${tab==='home'?'fixed inset-0 overflow-hidden overscroll-none flex flex-col':'min-h-screen pb-32 flex flex-col'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
+  return <div className={`relative flex flex-col overflow-x-clip ${tab==='home'?'h-[100dvh] overflow-hidden overscroll-none':'min-h-[100dvh] pb-32'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
     {splash!=='done'&&<div key={splashRun} onClick={()=>setSplash('done')} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
       {/* Full-screen sweeping flight trail (exact -12vw,78vh -> 112vw,18vh path) */}
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none fixed inset-0 w-full h-full">
@@ -674,15 +713,16 @@ function Tracker(){
       </div>
     </div>}
 
+    <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'flex-1 overflow-x-clip flex flex-col'}>
     <div
+      ref={swipeWrapRef}
       onTouchStart={handleTabTouchStart}
       onTouchMove={handleTabTouchMove}
       onTouchEnd={handleTabTouchEnd}
-      onTouchCancel={()=>{swipeRef.current=null;setSwipeX(0)}}
-      style={swipeX!==0?{transform:`translate3d(${swipeX}px,0,0)`,transition:'none'}:undefined}
-      className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 overflow-x-hidden touch-pan-y'}
+      onTouchCancel={()=>{swipeRef.current=null;resetSwipeTransform(true)}}
+      className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 flex flex-col touch-pan-y'}
     >
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(94px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(102px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -930,11 +970,12 @@ function Tracker(){
       <ColumnSettings store={store} setStore={setStore} notify={notify}/>
     </main>}
     </div>
+    </div>
 
-    <div style={{transform:'translate3d(0,0,0)'}} className="pointer-events-none fixed bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-2.5 z-40 flex justify-center">
-      <nav className="pointer-events-auto relative grid grid-cols-5 items-center w-full max-w-lg h-[70px] rounded-full border border-blue-200/80 dark:border-blue-400/20 bg-white/90 dark:bg-[#070c18]/90 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.85)] px-2">
-        <TabButton icon={<Home size={21}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/>
-        <TabButton icon={<Receipt size={21}/>} label="Expenses" active={tab==='expenses'} onClick={()=>switchTab('expenses')}/>
+    <div style={{transform:'translate3d(0,0,0)',willChange:'transform',contain:'layout style'}} className="pointer-events-none fixed bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-2.5 z-40 flex justify-center">
+      <nav className="pointer-events-auto relative grid grid-cols-5 items-center w-full max-w-lg h-[78px] rounded-full border border-blue-200/80 dark:border-blue-400/20 bg-white/[0.97] dark:bg-[#070c18]/[0.97] backdrop-blur-sm shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.85)] px-2.5">
+        <TabButton icon={<Home size={22}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/>
+        <TabButton icon={<Receipt size={22}/>} label="Expenses" active={tab==='expenses'} onClick={()=>switchTab('expenses')}/>
         <div className="flex items-center justify-center">
           <button
             type="button"
@@ -945,13 +986,13 @@ function Tracker(){
               else setAddChooserOpen(o=>!o);
             }}
             aria-label={tab==='expenses'?'Add expense':tab==='salary'?'Add wallet entry':tab==='todos'?'Add task':'What do you want to add?'}
-            className={`group -mt-8 w-[62px] h-[62px] rounded-full bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 hover:from-blue-500 hover:to-sky-300 active:scale-90 text-white ring-[5px] ring-white/95 dark:ring-[#070c18]/95 shadow-[0_8px_24px_rgba(37,99,235,0.45)] flex items-center justify-center transition-all duration-200 ${addChooserOpen?'rotate-45':''}`}
+            className={`group -mt-9 w-[68px] h-[68px] rounded-full bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 hover:from-blue-500 hover:to-sky-300 active:scale-90 text-white ring-[5px] ring-white/95 dark:ring-[#070c18]/95 shadow-[0_8px_24px_rgba(37,99,235,0.45)] flex items-center justify-center transition-all duration-200 ${addChooserOpen?'rotate-45':''}`}
           >
-            <Plus size={28} strokeWidth={2.5} className="transition-transform duration-200 group-hover:rotate-90"/>
+            <Plus size={30} strokeWidth={2.5} className="transition-transform duration-200 group-hover:rotate-90"/>
           </button>
         </div>
-        <TabButton icon={<Wallet size={21}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/>
-        <TabButton icon={<BarChart3 size={21}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/>
+        <TabButton icon={<Wallet size={22}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/>
+        <TabButton icon={<BarChart3 size={22}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/>
       </nav>
     </div>
 
@@ -1416,7 +1457,7 @@ function HomeDashboard({
   </>;
 }
 
-function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button type="button" onClick={onClick} className={`flex flex-col items-center justify-center gap-1 py-1 text-[11.5px] active:scale-95 transition-all duration-200 ${active?'text-blue-700 dark:text-sky-300 font-semibold':'text-slate-600 dark:text-slate-300 font-medium'}`}><span className={`px-4 py-1.5 rounded-full transition-all duration-200 ${active?'bg-blue-100/90 dark:bg-sky-500/25 text-blue-600 dark:text-sky-300':'bg-transparent'}`}>{icon}</span><span className="leading-none">{label}</span></button>}
+function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button type="button" onClick={onClick} className={`flex flex-col items-center justify-center gap-1 py-1 text-[12px] font-semibold active:scale-95 transition-colors duration-150 ${active?'text-blue-700 dark:text-sky-300':'text-slate-600 dark:text-slate-300'}`}><span className={`px-[18px] py-1.5 rounded-full transition-colors duration-150 ${active?'bg-blue-100/90 dark:bg-sky-500/25 text-blue-600 dark:text-sky-300':'bg-transparent'}`}>{icon}</span><span className="leading-none">{label}</span></button>}
 
 function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDeleteRow,onExportCSV}:{store:Store;month:ReturnType<typeof getActiveMonth>;onSelectMonth:(key:string)=>void;onDeleteMonth:(key:string)=>void;onEditRow:(row:ExpenseRow)=>void;onDeleteRow:(row:ExpenseRow)=>void;onExportCSV:()=>void}){
  const [category,setCategory]=useState<'all'|'expenses'|'wallet'>('all');

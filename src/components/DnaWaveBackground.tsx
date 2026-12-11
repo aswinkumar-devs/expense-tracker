@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
 type WaveLayerConfig = {
@@ -315,7 +315,7 @@ const GLITTER_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-export function DnaWaveBackground() {
+export const DnaWaveBackground = memo(function DnaWaveBackground() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -522,4 +522,4 @@ export function DnaWaveBackground() {
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     />
   );
-}
+});
