@@ -60,12 +60,23 @@ function BudgetDonut({ budget, total }: { budget: number; total: number }) {
   const spentLen = spentFrac * circ;
   const leftLen = leftFrac * circ;
 
-  const spentColor =
-    rawPct >= 100 ? '#f43f5e' : rawPct >= 80 ? '#f59e0b' : '#0ea5e9';
+  const ringColors =
+    rawPct >= 100
+      ? ['#fb7185', '#f43f5e', '#e11d48']
+      : rawPct >= 80
+      ? ['#fde047', '#f59e0b', '#ea580c']
+      : ['#6366f1', '#3b82f6', '#06b6d4'];
 
   return (
     <div className="relative flex flex-col items-center justify-center shrink-0">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <defs>
+          <linearGradient id="budget-donut-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={ringColors[0]} />
+            <stop offset="50%" stopColor={ringColors[1]} />
+            <stop offset="100%" stopColor={ringColors[2]} />
+          </linearGradient>
+        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -73,7 +84,7 @@ function BudgetDonut({ budget, total }: { budget: number; total: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth={stroke}
-          className="text-blue-100/80 dark:text-white/10"
+          className="text-cyan-100/80 dark:text-white/10"
         />
         {(hasBudget || total > 0) && leftLen > 0.5 && (
           <circle
@@ -81,8 +92,8 @@ function BudgetDonut({ budget, total }: { budget: number; total: number }) {
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="#10b981"
-            strokeOpacity="0.28"
+            stroke="#14b8a6"
+            strokeOpacity="0.34"
             strokeWidth={stroke}
             strokeDasharray={`${leftLen} ${circ}`}
             strokeDashoffset={-spentLen}
@@ -102,7 +113,7 @@ function BudgetDonut({ budget, total }: { budget: number; total: number }) {
             cy={size / 2}
             r={r}
             fill="none"
-            stroke={spentColor}
+            stroke="url(#budget-donut-grad)"
             strokeWidth={stroke}
             strokeDasharray={`${spentLen} ${circ}`}
             strokeDashoffset={0}
@@ -324,7 +335,7 @@ export function ExpenseReport({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-sky-500" />
+                    <span className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500" />
                     Spent So Far
                   </span>
                   <span className="font-semibold tabular-nums text-rose-600 dark:text-red-400">
@@ -345,7 +356,7 @@ export function ExpenseReport({
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-blue-100/80 dark:border-white/10">
                   <span className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span className="w-2 h-2 rounded-full bg-teal-400" />
                     Budget Left
                   </span>
                   <b

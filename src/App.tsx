@@ -68,6 +68,8 @@ function getNameColorProps(nameColor:string,gradient:[string,string,string]):{cl
 type Tab='home'|'expenses'|'history'|'stats'|'salary'|'todos'|'settings';
 type BgStyle='dynamic'|'classic';
 const TAB_ORDER:Tab[]=['home','expenses','salary','stats','history','todos','settings'];
+const SWIPE_TABS:Tab[]=['home','expenses','salary','stats'];
+const CARD_NOTCH_SVG=`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="70" height="70" viewBox="0 0 70 70"><path d="M 0 0 Q 19 0 19 19 L 19 22 A 29 29 0 0 0 48 51 L 51 51 Q 70 51 70 70 L 70 0 Z" fill="black"/></svg>')}`;
 
 const FLOATING_SHAPES=[
   {left:'6%',size:44,dur:'19s',delay:'0s',kind:'outline',color:'border-sky-400/45 dark:border-indigo-400/35'},
@@ -159,6 +161,8 @@ function Tracker(){
   const [splash,setSplash]=useState<'show'|'zoom'|'done'>('show');
   const [splashRun,setSplashRun]=useState(0);
   const lastHomeTap=useRef(0);
+  const swipeRef=useRef<{x:number;y:number;time:number;locked:'h'|'v'|null}|null>(null);
+  const [swipeX,setSwipeX]=useState(0);
   const [flyAngle,setFlyAngle]=useState(()=>Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
 
   useEffect(()=>{
@@ -175,6 +179,69 @@ function Tracker(){
     setTabDir(nextIdx>=curIdx?'right':'left');
     setTab(next);
     window.scrollTo({top:0});
+  }
+
+  function canSwipeTab(target:EventTarget|null,root:HTMLElement){
+    if(sheet||addChooserOpen||homeWalletKind||menuOpen||monthPickerOpen||clearConfirm)return false;
+    if(document.querySelector('[role="dialog"], .fixed.inset-0.z-50'))return false;
+    let el=target as HTMLElement|null;
+    while(el&&el!==root){
+      const tag=el.tagName;
+      if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='OPTION')return false;
+      const ox=window.getComputedStyle(el).overflowX;
+      if((ox==='auto'||ox==='scroll')&&el.scrollWidth>el.clientWidth+4)return false;
+      el=el.parentElement;
+    }
+    return true;
+  }
+
+  function handleTabTouchStart(e:React.TouchEvent<HTMLDivElement>){
+    if(e.touches.length!==1||!canSwipeTab(e.target,e.currentTarget)){
+      swipeRef.current=null;
+      return;
+    }
+    const t=e.touches[0];
+    swipeRef.current={x:t.clientX,y:t.clientY,time:Date.now(),locked:null};
+  }
+
+  function handleTabTouchMove(e:React.TouchEvent<HTMLDivElement>){
+    const s=swipeRef.current;
+    if(!s||e.touches.length!==1)return;
+    const t=e.touches[0];
+    const dx=t.clientX-s.x;
+    const dy=t.clientY-s.y;
+    if(!s.locked){
+      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      if(Math.abs(dy)>Math.abs(dx)*1.15){
+        s.locked='v';
+        return;
+      }
+      s.locked='h';
+    }
+    if(s.locked==='h'){
+      const idx=SWIPE_TABS.indexOf(tab);
+      const canGoNext=dx<0&&idx>=0&&idx<SWIPE_TABS.length-1;
+      const canGoPrev=dx>0&&(idx>0||idx===-1);
+      const factor=(canGoNext||canGoPrev)?0.28:0.08;
+      setSwipeX(Math.max(-56,Math.min(56,dx*factor)));
+    }
+  }
+
+  function handleTabTouchEnd(e:React.TouchEvent<HTMLDivElement>){
+    const s=swipeRef.current;
+    swipeRef.current=null;
+    setSwipeX(0);
+    if(!s||s.locked!=='h'||e.changedTouches.length===0)return;
+    const dx=e.changedTouches[0].clientX-s.x;
+    const velocity=Math.abs(dx)/Math.max(1,Date.now()-s.time);
+    if(Math.abs(dx)<52&&!(Math.abs(dx)>26&&velocity>0.35))return;
+    const idx=SWIPE_TABS.indexOf(tab);
+    if(dx<0&&idx>=0&&idx<SWIPE_TABS.length-1){
+      switchTab(SWIPE_TABS[idx+1]);
+    }else if(dx>0){
+      if(idx>0)switchTab(SWIPE_TABS[idx-1]);
+      else if(idx===-1)switchTab('home');
+    }
   }
   function triggerBurst(label:string,sub?:string){
     const key=Date.now()+Math.random();
@@ -363,7 +430,7 @@ function Tracker(){
     return true;
   }
 
-  return <div className={`relative ${tab==='home'?'fixed inset-0 overflow-hidden overscroll-none flex flex-col':'min-h-screen pb-32'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
+  return <div className={`relative ${tab==='home'?'fixed inset-0 overflow-hidden overscroll-none flex flex-col':'min-h-screen pb-32 flex flex-col'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
     {splash!=='done'&&<div key={splashRun} onClick={()=>setSplash('done')} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
       {/* Full-screen sweeping flight trail (exact -12vw,78vh -> 112vw,18vh path) */}
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none fixed inset-0 w-full h-full">
@@ -607,8 +674,15 @@ function Tracker(){
       </div>
     </div>}
 
-    <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'overflow-x-hidden'}>
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(88px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
+    <div
+      onTouchStart={handleTabTouchStart}
+      onTouchMove={handleTabTouchMove}
+      onTouchEnd={handleTabTouchEnd}
+      onTouchCancel={()=>{swipeRef.current=null;setSwipeX(0)}}
+      style={swipeX!==0?{transform:`translate3d(${swipeX}px,0,0)`,transition:'none'}:undefined}
+      className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 overflow-x-hidden touch-pan-y'}
+    >
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(94px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -857,10 +931,10 @@ function Tracker(){
     </main>}
     </div>
 
-    <div style={{transform:'translate3d(0,0,0)'}} className="pointer-events-none fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 flex justify-center">
-      <nav className="pointer-events-auto relative grid grid-cols-5 items-center w-full max-w-md h-[62px] rounded-full border border-blue-200/80 dark:border-blue-400/20 bg-white/90 dark:bg-[#070c18]/90 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.85)] px-1.5">
-        <TabButton icon={<Home size={19}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/>
-        <TabButton icon={<Receipt size={19}/>} label="Expenses" active={tab==='expenses'} onClick={()=>switchTab('expenses')}/>
+    <div style={{transform:'translate3d(0,0,0)'}} className="pointer-events-none fixed bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-2.5 z-40 flex justify-center">
+      <nav className="pointer-events-auto relative grid grid-cols-5 items-center w-full max-w-lg h-[70px] rounded-full border border-blue-200/80 dark:border-blue-400/20 bg-white/90 dark:bg-[#070c18]/90 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(37,99,235,0.22)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.85)] px-2">
+        <TabButton icon={<Home size={21}/>} label="Home" active={tab==='home'} onClick={handleHomeTap}/>
+        <TabButton icon={<Receipt size={21}/>} label="Expenses" active={tab==='expenses'} onClick={()=>switchTab('expenses')}/>
         <div className="flex items-center justify-center">
           <button
             type="button"
@@ -871,13 +945,13 @@ function Tracker(){
               else setAddChooserOpen(o=>!o);
             }}
             aria-label={tab==='expenses'?'Add expense':tab==='salary'?'Add wallet entry':tab==='todos'?'Add task':'What do you want to add?'}
-            className={`group -mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 hover:from-blue-500 hover:to-sky-300 active:scale-90 text-white ring-[5px] ring-white/95 dark:ring-[#070c18]/95 shadow-[0_8px_24px_rgba(37,99,235,0.45)] flex items-center justify-center transition-all duration-200 ${addChooserOpen?'rotate-45':''}`}
+            className={`group -mt-8 w-[62px] h-[62px] rounded-full bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 hover:from-blue-500 hover:to-sky-300 active:scale-90 text-white ring-[5px] ring-white/95 dark:ring-[#070c18]/95 shadow-[0_8px_24px_rgba(37,99,235,0.45)] flex items-center justify-center transition-all duration-200 ${addChooserOpen?'rotate-45':''}`}
           >
-            <Plus size={26} strokeWidth={2.4} className="transition-transform duration-200 group-hover:rotate-90"/>
+            <Plus size={28} strokeWidth={2.5} className="transition-transform duration-200 group-hover:rotate-90"/>
           </button>
         </div>
-        <TabButton icon={<Wallet size={19}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/>
-        <TabButton icon={<BarChart3 size={19}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/>
+        <TabButton icon={<Wallet size={21}/>} label="Wallet" active={tab==='salary'} onClick={()=>switchTab('salary')}/>
+        <TabButton icon={<BarChart3 size={21}/>} label="Stats" active={tab==='stats'} onClick={()=>switchTab('stats')}/>
       </nav>
     </div>
 
@@ -1144,86 +1218,102 @@ function HomeDashboard({
   return <>
     {month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={onBackToday} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}
 
-    {/* Whole Snapshot Hero Card — Refined Navy-to-Calendar Blue with Natural Micro-Glitter */}
-    <section key={flashKey} className={`${flashKey>0?'animate-card-flash':''} shrink-0 hero-card quote-sheen relative overflow-hidden rounded-[24px] border border-white/35 bg-gradient-to-br from-[#132f6b]/90 via-blue-700/85 to-sky-500/80 backdrop-blur-xl text-white shadow-[0_16px_38px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]`}>
-      <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15"/>
-      <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20"/>
-      {/* Tiny natural micro-glitter specks */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <span className="animate-twinkle absolute left-[16%] top-[22%] w-[2px] h-[2px] rounded-full bg-white/60 shadow-[0_0_4px_rgba(255,255,255,0.6)]"/>
-        <span className="animate-twinkle absolute left-[44%] top-[16%] w-[3px] h-[3px] rounded-full bg-sky-100/55 shadow-[0_0_5px_rgba(186,230,253,0.55)]" style={{animationDelay:'0.9s'}}/>
-        <span className="animate-twinkle absolute left-[68%] top-[36%] w-[2px] h-[2px] rounded-full bg-white/55" style={{animationDelay:'1.6s'}}/>
-        <span className="animate-twinkle absolute left-[26%] bottom-[28%] w-[2px] h-[2px] rounded-full bg-sky-100/50" style={{animationDelay:'2.1s'}}/>
-        <span className="animate-twinkle absolute right-[20%] bottom-[24%] w-[2px] h-[2px] rounded-full bg-white/55 shadow-[0_0_4px_rgba(255,255,255,0.5)]" style={{animationDelay:'0.4s'}}/>
-      </span>
-      <div className="relative z-10 px-4 pt-3 pb-3 space-y-2">
-        <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/15">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 style={nameColorProps.style} className={`truncate text-[21px] sm:text-2xl font-black tracking-tight leading-tight drop-shadow-sm ${nameColorProps.className}`}>
-                Hi {userName||'User'}
-              </h1>
-              {!userName&&(
-                <button
-                  type="button"
-                  onClick={onEditName}
-                  aria-label="Add your name in Settings"
-                  title="Add your name"
-                  className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white inline-flex items-center justify-center shrink-0 active:scale-90 transition"
-                >
-                  <Pencil size={11}/>
-                </button>
-              )}
+    {/* Whole Snapshot Hero Card — Calendar-Style S-Curve Notched Corner & Floating Calendar Circle */}
+    <div key={flashKey} className={`${flashKey>0?'animate-card-flash':''} relative shrink-0 drop-shadow-[0_14px_26px_rgba(37,99,235,0.34)]`}>
+      <button
+        type="button"
+        onClick={()=>setCalendarOpen(true)}
+        aria-label="Open calendar"
+        title="Open calendar"
+        className="group absolute top-0 right-0 z-20 w-[44px] h-[44px] rounded-full bg-gradient-to-br from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-lg shadow-blue-600/35 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-sky-300 active:scale-90 transition"
+      >
+        <span aria-hidden="true" className="animate-today-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-sky-300/60"/>
+        <CalendarDays size={19} strokeWidth={2.3} className="relative z-10 animate-cal-float group-hover:scale-110 transition-transform"/>
+        {(todayEventsCount>0||dueTodoCount>0)&&<span className="absolute -top-0.5 -right-0.5 z-20 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white animate-pulse"/>}
+      </button>
+
+      <section
+        style={{
+          WebkitMaskImage:`url("${CARD_NOTCH_SVG}"), linear-gradient(#000, #000)`,
+          WebkitMaskPosition:'top right, 0 0',
+          WebkitMaskSize:'70px 70px, 100% 100%',
+          WebkitMaskRepeat:'no-repeat, no-repeat',
+          WebkitMaskComposite:'xor',
+          maskImage:`url("${CARD_NOTCH_SVG}"), linear-gradient(#000, #000)`,
+          maskPosition:'top right, 0 0',
+          maskSize:'70px 70px, 100% 100%',
+          maskRepeat:'no-repeat, no-repeat',
+          maskComposite:'exclude',
+        }}
+        className="hero-card quote-sheen relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#132f6b]/90 via-blue-700/85 to-sky-500/80 backdrop-blur-xl text-white"
+      >
+        <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/15"/>
+        <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-sky-200/20"/>
+        {/* Tiny natural micro-glitter specks */}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <span className="animate-twinkle absolute left-[16%] top-[22%] w-[2px] h-[2px] rounded-full bg-white/60 shadow-[0_0_4px_rgba(255,255,255,0.6)]"/>
+          <span className="animate-twinkle absolute left-[44%] top-[16%] w-[3px] h-[3px] rounded-full bg-sky-100/55 shadow-[0_0_5px_rgba(186,230,253,0.55)]" style={{animationDelay:'0.9s'}}/>
+          <span className="animate-twinkle absolute left-[68%] top-[36%] w-[2px] h-[2px] rounded-full bg-white/55" style={{animationDelay:'1.6s'}}/>
+          <span className="animate-twinkle absolute left-[26%] bottom-[28%] w-[2px] h-[2px] rounded-full bg-sky-100/50" style={{animationDelay:'2.1s'}}/>
+          <span className="animate-twinkle absolute right-[20%] bottom-[24%] w-[2px] h-[2px] rounded-full bg-white/55 shadow-[0_0_4px_rgba(255,255,255,0.5)]" style={{animationDelay:'0.4s'}}/>
+        </span>
+        <div className="relative z-10 px-4 pt-3 pb-3 space-y-2">
+          <div className="flex items-start justify-between gap-2 pb-2 pr-12 border-b border-white/15">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 style={nameColorProps.style} className={`truncate text-[21px] sm:text-2xl font-black tracking-tight leading-tight drop-shadow-sm ${nameColorProps.className}`}>
+                  Hi {userName||'User'}
+                </h1>
+                {!userName&&(
+                  <button
+                    type="button"
+                    onClick={onEditName}
+                    aria-label="Add your name in Settings"
+                    title="Add your name"
+                    className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white inline-flex items-center justify-center shrink-0 active:scale-90 transition"
+                  >
+                    <Pencil size={11}/>
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs font-semibold text-sky-200/95">{greeting}</p>
             </div>
-            <p className="mt-0.5 text-xs font-semibold text-sky-200/95">{greeting}</p>
           </div>
-          <button
-            type="button"
-            onClick={()=>setCalendarOpen(true)}
-            aria-label="Open calendar"
-            title="Open calendar"
-            className="group relative shrink-0 w-13 h-10 px-3 rounded-2xl bg-gradient-to-br from-white via-sky-50 to-blue-100 text-blue-700 shadow-[0_8px_20px_-4px_rgba(2,6,23,0.45)] ring-2 ring-white/35 hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-200"
-          >
-            <span aria-hidden="true" className="animate-today-ripple pointer-events-none absolute inset-0 rounded-2xl border-2 border-white/60"/>
-            <span aria-hidden="true" className="quote-sheen pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"/>
-            <CalendarDays size={20} strokeWidth={2.2} className="relative z-10 animate-cal-float group-hover:scale-110 transition-transform"/>
-            {(todayEventsCount>0||dueTodoCount>0)&&<span className="absolute -top-1 -right-1 z-20 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white animate-pulse"/>}
-          </button>
-        </div>
 
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
-          <strong className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 pt-0.5">
-          <div>
-            <span className="block text-[10px] font-medium text-sky-200/80">Today</span>
-            <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(todayTotal)}</b>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
+            <strong className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
           </div>
-          <div>
-            <span className="block text-[10px] font-medium text-sky-200/80">Wallet Bal</span>
-            <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-300':'text-sky-200'}`}>{formatINR(walletBalance)}</b>
+
+          <div className="grid grid-cols-3 gap-2 pt-0.5">
+            <div>
+              <span className="block text-[10px] font-medium text-sky-200/80">Today</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(todayTotal)}</b>
+            </div>
+            <div>
+              <span className="block text-[10px] font-medium text-sky-200/80">Wallet Bal</span>
+              <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-300':'text-sky-200'}`}>{formatINR(walletBalance)}</b>
+            </div>
+            <div>
+              <span className="block text-[10px] font-medium text-sky-200/80">Saved</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(wallet.savings)}</b>
+            </div>
           </div>
-          <div>
-            <span className="block text-[10px] font-medium text-sky-200/80">Saved</span>
-            <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(wallet.savings)}</b>
+
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-300':'text-emerald-200'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-400 shadow-[0_0_8px_#fb7185]':'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'}`}/>
+              {left<0?`Over budget ${formatINR(Math.abs(left))}`:`Budget left ${formatINR(left)}`}
+            </span>
+            <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
+              <Plus size={12}/> Quick log
+            </button>
           </div>
         </div>
-
-        <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
-
-        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-          <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-300':'text-emerald-200'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-400 shadow-[0_0_8px_#fb7185]':'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'}`}/>
-            {left<0?`Over budget ${formatINR(Math.abs(left))}`:`Budget left ${formatINR(left)}`}
-          </span>
-          <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
-            <Plus size={12}/> Quick log
-          </button>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     {/* Compact 2x2 Module Shortcuts */}
     <div className="shrink-0 grid grid-cols-2 gap-2">
@@ -1326,7 +1416,7 @@ function HomeDashboard({
   </>;
 }
 
-function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button type="button" onClick={onClick} className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] active:scale-95 transition-all duration-200 ${active?'text-blue-700 dark:text-sky-300 font-semibold':'text-slate-600 dark:text-slate-300 font-medium'}`}><span className={`px-3.5 py-1 rounded-full transition-all duration-200 ${active?'bg-blue-100/90 dark:bg-sky-500/25 text-blue-600 dark:text-sky-300':'bg-transparent'}`}>{icon}</span><span className="leading-none">{label}</span></button>}
+function TabButton({icon,label,active,onClick}:{icon:React.ReactNode;label:string;active:boolean;onClick:()=>void}){return <button type="button" onClick={onClick} className={`flex flex-col items-center justify-center gap-1 py-1 text-[11.5px] active:scale-95 transition-all duration-200 ${active?'text-blue-700 dark:text-sky-300 font-semibold':'text-slate-600 dark:text-slate-300 font-medium'}`}><span className={`px-4 py-1.5 rounded-full transition-all duration-200 ${active?'bg-blue-100/90 dark:bg-sky-500/25 text-blue-600 dark:text-sky-300':'bg-transparent'}`}>{icon}</span><span className="leading-none">{label}</span></button>}
 
 function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDeleteRow,onExportCSV}:{store:Store;month:ReturnType<typeof getActiveMonth>;onSelectMonth:(key:string)=>void;onDeleteMonth:(key:string)=>void;onEditRow:(row:ExpenseRow)=>void;onDeleteRow:(row:ExpenseRow)=>void;onExportCSV:()=>void}){
  const [category,setCategory]=useState<'all'|'expenses'|'wallet'>('all');

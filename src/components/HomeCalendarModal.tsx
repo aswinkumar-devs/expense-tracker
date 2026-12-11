@@ -369,16 +369,28 @@ export function HomeCalendarModal({
           {!selectedDate ? (
             /* STAGE 1: Pure Notched Calendar UI */
             <div key={`cal-${viewMonthKey}`} className="animate-tab-left space-y-3">
-              {/* Concave-Notched Cool Blue Hero Card (inspired by uploaded reference) */}
+              {/* Concave-Notched Cool Blue Hero Card */}
               <div className="relative">
+                {/* Seamless concave cutout mask placed outside card (-2px top/right overlap prevents any 1px blue hairline) */}
+                <svg
+                  viewBox="0 0 72 72"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-[2px] -right-[2px] z-10 w-[72px] h-[72px] text-white dark:text-[#0a101d]"
+                >
+                  <path
+                    d="M 0 0 L 0 2 Q 19 2 19 21 L 19 24 A 29 29 0 0 0 48 53 L 51 53 Q 70 53 70 72 L 72 72 L 72 0 Z"
+                    fill="currentColor"
+                  />
+                </svg>
+
                 {/* Detached Circular Close Button inside the concave top-right notch */}
                 <button
                   type="button"
                   aria-label="Close calendar"
                   onClick={onClose}
-                  className="absolute top-0 right-0 z-20 w-[44px] h-[44px] rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/35 flex items-center justify-center active:scale-90 transition"
+                  className="group absolute top-0 right-0 z-20 w-[44px] h-[44px] rounded-full bg-gradient-to-br from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-lg shadow-blue-600/35 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-90 transition"
                 >
-                  <X size={18} strokeWidth={2.5} />
+                  <X size={18} strokeWidth={2.5} className="transition-transform duration-200 group-hover:rotate-90" />
                 </button>
 
                 <section className="hero-card quote-sheen relative rounded-[26px] bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white p-4 pr-5 overflow-hidden shadow-[0_12px_28px_-6px_rgba(37,99,235,0.45)]">
@@ -407,18 +419,6 @@ export function HomeCalendarModal({
                       />
                     </svg>
                   </div>
-
-                  {/* Smooth concave cutout mask at top-right corner */}
-                  <svg
-                    viewBox="0 0 68 68"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 right-0 w-[68px] h-[68px] text-white dark:text-[#0a101d]"
-                  >
-                    <path
-                      d="M 2 0 Q 18 0 18 16 L 18 22 A 28 28 0 0 0 46 50 L 52 50 Q 68 50 68 66 L 68 0 Z"
-                      fill="currentColor"
-                    />
-                  </svg>
 
                   {/* Card Content */}
                   <div className="relative z-10 space-y-2.5">
@@ -655,56 +655,71 @@ export function HomeCalendarModal({
                   type="button"
                   aria-label="Close calendar"
                   onClick={onClose}
-                  className="icon-btn !min-h-[32px] !min-w-[32px]"
+                  className="group w-8 h-8 rounded-full bg-blue-50/90 dark:bg-white/10 hover:bg-blue-100 dark:hover:bg-white/20 text-slate-600 dark:text-slate-200 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-90 transition-all duration-200"
                 >
-                  <X size={16} />
+                  <X size={15} strokeWidth={2.4} className="transition-transform duration-200 group-hover:rotate-90" />
                 </button>
               </div>
 
-              {/* Day Hero Banner */}
-              <section className="hero-card quote-sheen relative rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-600 via-blue-600 to-sky-500 text-white p-3.5 space-y-2.5 overflow-hidden shadow-md shadow-blue-600/20">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                  <svg
-                    viewBox="0 0 720 150"
-                    preserveAspectRatio="none"
-                    className="animate-wave-slow absolute bottom-0 left-0 w-[200%] h-full"
-                  >
-                    <path
-                      d="M 0 100 Q 90 66 180 100 T 360 100 T 540 100 T 720 100 L 720 160 L 0 160 Z"
-                      fill="#ffffff"
-                      fillOpacity="0.11"
-                    />
-                  </svg>
-                </div>
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <b className="text-sm text-white truncate">{selectedFullLabel}</b>
-                      {selectedDate === today && (
-                        <span className="shrink-0 rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-slate-950">
-                          Today
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-blue-100">
-                      {isFutureDate
-                        ? 'Future date · Notes & reminders only'
-                        : totalCombinedSpend > 0
-                        ? `Combined day spend: ${formatINR(totalCombinedSpend)}`
-                        : 'No spending recorded on this date'}
-                    </p>
+              {/* Day Hero Banner (Notched with Detached Circular Add Button) */}
+              <div className="relative">
+                <svg
+                  viewBox="0 0 72 72"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-[2px] -right-[2px] z-10 w-[72px] h-[72px] text-white dark:text-[#0a101d]"
+                >
+                  <path
+                    d="M 0 0 L 0 2 Q 19 2 19 21 L 19 24 A 29 29 0 0 0 48 53 L 51 53 Q 70 53 70 72 L 72 72 L 72 0 Z"
+                    fill="currentColor"
+                  />
+                </svg>
+
+                <button
+                  type="button"
+                  aria-label={isFutureDate ? 'Add note' : 'Add event'}
+                  title={isFutureDate ? 'Add note' : 'Add event'}
+                  onClick={() => {
+                    if (isFutureDate) setEventTag('note');
+                    setAddingEvent((v) => !v);
+                  }}
+                  className={`group absolute top-0 right-0 z-20 w-[44px] h-[44px] rounded-full bg-gradient-to-br from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white shadow-lg shadow-blue-600/35 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-90 transition ${addingEvent ? 'rotate-45' : ''}`}
+                >
+                  <Plus size={19} strokeWidth={2.5} className="transition-transform duration-200 group-hover:rotate-90" />
+                </button>
+
+                <section className="hero-card quote-sheen relative rounded-[24px] bg-gradient-to-br from-blue-600 via-blue-600 to-sky-500 text-white p-3.5 space-y-2.5 overflow-hidden shadow-md shadow-blue-600/20">
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                    <svg
+                      viewBox="0 0 720 150"
+                      preserveAspectRatio="none"
+                      className="animate-wave-slow absolute bottom-0 left-0 w-[200%] h-full"
+                    >
+                      <path
+                        d="M 0 100 Q 90 66 180 100 T 360 100 T 540 100 T 720 100 L 720 160 L 0 160 Z"
+                        fill="#ffffff"
+                        fillOpacity="0.11"
+                      />
+                    </svg>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isFutureDate) setEventTag('note');
-                      setAddingEvent((v) => !v);
-                    }}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-white text-blue-600 px-2.5 py-1.5 text-[11px] font-bold shadow-sm active:scale-95 transition"
-                  >
-                    <Plus size={12} /> {isFutureDate ? 'Note' : 'Event'}
-                  </button>
-                </div>
+                  <div className="relative z-10 flex items-center justify-between gap-2 pr-14">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <b className="text-sm text-white truncate">{selectedFullLabel}</b>
+                        {selectedDate === today && (
+                          <span className="shrink-0 rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                            Today
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-blue-100">
+                        {isFutureDate
+                          ? 'Future date · Notes & reminders only'
+                          : totalCombinedSpend > 0
+                          ? `Combined day spend: ${formatINR(totalCombinedSpend)}`
+                          : 'No spending recorded on this date'}
+                      </p>
+                    </div>
+                  </div>
 
                 {/* Summary Stats */}
                 {isFutureDate ? (
@@ -780,7 +795,8 @@ export function HomeCalendarModal({
                     </div>
                   </form>
                 )}
-              </section>
+                </section>
+              </div>
 
               {/* Events & Reminders */}
               <section className="panel space-y-2">
