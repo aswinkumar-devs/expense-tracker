@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlarmClock,
   AlignLeft,
@@ -392,7 +393,7 @@ export function TodoReminder({
   }, [items, filter, today]);
 
   return (
-    <div className="space-y-3">
+    <div className="w-full min-w-0 space-y-3">
       {/* Notification Permission Banner */}
       {perm !== 'granted' ? (
         <section className="panel flex items-center justify-between gap-2 border-amber-200 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/30">
@@ -576,13 +577,14 @@ export function TodoReminder({
       )}
 
       {/* Task Detail & Deliberate Action Sheet */}
-      {viewing && (
-        <div className="fixed inset-0 z-50">
-          <button
-            className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
-            aria-label="Close"
-            onClick={() => setViewing(null)}
-          />
+      {viewing &&
+        createPortal(
+          <div className="fixed inset-0 z-50">
+            <button
+              className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+              aria-label="Close"
+              onClick={() => setViewing(null)}
+            />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
             className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-blue-200/80 dark:border-blue-400/20 shadow-2xl"
@@ -731,17 +733,19 @@ export function TodoReminder({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Add / Edit Task Guided Flow Sheet: 1. Title -> 2. Description -> 3. Date & Time */}
-      {sheetOpen && (
-        <div className="fixed inset-0 z-50">
-          <button
-            className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
-            aria-label="Close"
-            onClick={() => setSheetOpen(false)}
-          />
+      {sheetOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50">
+            <button
+              className="animate-fade-in absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+              aria-label="Close"
+              onClick={() => setSheetOpen(false)}
+            />
           <div
             style={{ bottom: kbInset.bottom, maxHeight: kbInset.maxH ? `${kbInset.maxH}px` : '88dvh' }}
             className="animate-sheet-up absolute inset-x-0 flex flex-col rounded-t-2xl bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-blue-200/80 dark:border-blue-400/20 shadow-2xl"
@@ -961,33 +965,36 @@ export function TodoReminder({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Undo Delete Toast */}
-      {undo && (
-        <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-slate-900 dark:bg-zinc-900 text-white border border-white/10 rounded-xl px-3.5 py-2 text-xs flex items-center gap-3 shadow-xl">
-          <span className="truncate">{undo.label}</span>
-          <button
-            type="button"
-            onClick={() => {
-              undo.restore();
-              setUndo(null);
-            }}
-            className="font-bold flex items-center gap-1 text-cyan-400 hover:text-cyan-300 shrink-0"
-          >
-            <Undo2 size={14} /> Undo
-          </button>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setUndo(null)}
-            className="text-slate-400 hover:text-white shrink-0"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      {undo &&
+        createPortal(
+          <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-slate-900 dark:bg-zinc-900 text-white border border-white/10 rounded-xl px-3.5 py-2 text-xs flex items-center gap-3 shadow-xl">
+            <span className="truncate">{undo.label}</span>
+            <button
+              type="button"
+              onClick={() => {
+                undo.restore();
+                setUndo(null);
+              }}
+              className="font-bold flex items-center gap-1 text-cyan-400 hover:text-cyan-300 shrink-0"
+            >
+              <Undo2 size={14} /> Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setUndo(null)}
+              className="text-slate-400 hover:text-white shrink-0"
+            >
+              <X size={14} />
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

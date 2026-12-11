@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
  * Smoothly interpolates a numeric value over `duration` ms using cubic ease-out.
  * Jumps immediately when the user prefers reduced motion.
  */
-export function useAnimatedNumber(target: number, duration = 360): number {
-  const [display, setDisplay] = useState(target);
-  const currentRef = useRef(target);
+export function useAnimatedNumber(target: number, duration = 180, initialValue?: number): number {
+  const init = initialValue ?? target;
+  const [display, setDisplay] = useState(init);
+  const currentRef = useRef(init);
 
   useEffect(() => {
     const startVal = currentRef.current;

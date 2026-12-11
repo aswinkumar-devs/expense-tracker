@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, Users, X } from 'lucide-react';
 import type { CategoryMap, EntryKind, SalaryEntry } from './types';
 import { formatINR, todayISO } from '../../lib/utils';
 
@@ -30,9 +30,9 @@ const KIND_TABS: Array<{ kind: EntryKind; label: string; icon: typeof TrendingDo
     activeClass: 'bg-blue-600 text-white shadow-sm shadow-blue-500/25',
   },
   {
-    kind: 'transfer',
-    label: 'Transfer',
-    icon: ArrowLeftRight,
+    kind: 'family',
+    label: 'Family',
+    icon: Users,
     activeClass: 'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
   },
 ];
@@ -46,8 +46,8 @@ type Props = {
   accounts: string[];
   onClose: () => void;
   onSave: (entry: SalaryEntry, isEdit: boolean) => void;
-  onAddCategory: (kind: 'expense' | 'saving' | 'income', name: string) => void;
-  onDeleteCategory: (kind: 'expense' | 'saving' | 'income', name: string) => void;
+  onAddCategory: (kind: EntryKind, name: string) => void;
+  onDeleteCategory: (kind: EntryKind, name: string) => void;
   onAddAccount: (name: string) => boolean;
   notify: (msg: string, type?: 'success' | 'error' | 'info') => void;
   uidFn: () => string;
@@ -68,16 +68,12 @@ export function WalletEntrySheet({
   notify,
   uidFn,
 }: Props) {
-  const startKind: EntryKind = editingEntry?.kind || initialKind;
+  const startKind: EntryKind = editingEntry?.kind && categories[editingEntry.kind] ? editingEntry.kind : initialKind;
   const [kind, setKind] = useState<EntryKind>(startKind);
-  const [category, setCategory] = useState(() => {
-    if (startKind === 'transfer') return editingEntry?.category || 'Transfer';
-    return editingEntry?.category || categories[startKind][0] || 'Other';
-  });
-  const [account, setAccount] = useState(() => editingEntry?.account || accounts[0] || 'Bank / UPI');
-  const [toAccount, setToAccount] = useState(
-    () => editingEntry?.toAccount || accounts[1] || accounts[0] || 'Cash'
+  const [category, setCategory] = useState(
+    () => editingEntry?.category || categories[startKind]?.[0] || 'Other'
   );
+  const [account, setAccount] = useState(() => editingEntry?.account || accounts[0] || 'Bank / UPI');
   const [amount, setAmount] = useState(() => (editingEntry ? String(editingEntry.amount) : ''));
   const [date, setDate] = useState(
     () =>
@@ -118,16 +114,8 @@ export function WalletEntrySheet({
   function switchKind(next: EntryKind) {
     setKind(next);
     setAddingCat(false);
-    if (next === 'transfer') {
-      setCategory('Transfer');
-      if (account === toAccount) {
-        const alt = accounts.find((a) => a !== account);
-        if (alt) setToAccount(alt);
-      }
-    } else {
-      const opts = categories[next];
-      if (!opts.includes(category)) setCategory(opts[0] || 'Other');
-    }
+    const opts = categories[next];
+    if (!opts.includes(category)) setCategory(opts[0] || 'Other');
   }
 
   function addPreset(delta: number) {
@@ -136,7 +124,6 @@ export function WalletEntrySheet({
   }
 
   function handleCreateCategory() {
-    if (kind === 'transfer') return;
     const trimmed = newCatInput.trim();
     if (!trimmed) return;
     const existing = categories[kind].find((c) => c.toLowerCase() === trimmed.toLowerCase());
@@ -170,12 +157,8 @@ export function WalletEntrySheet({
       notify('Amount exceeds safe limit', 'error');
       return;
     }
-    if (kind === 'transfer' && account === toAccount) {
-      notify('Choose two different accounts for transfer', 'error');
-      return;
-    }
-    const cat = kind === 'transfer' ? 'Transfer' : category.trim() || 'Other';
-    if (kind !== 'transfer' && !categories[kind].some((c) => c.toLowerCase() === cat.toLowerCase())) {
+    const cat = category.trim() || 'Other';
+    if (!categories[kind].some((c) => c.toLowerCase() === cat.toLowerCase())) {
       onAddCategory(kind, cat);
     }
     const entry: SalaryEntry = {
@@ -184,15 +167,14 @@ export function WalletEntrySheet({
       kind,
       category: cat,
       account: account || accounts[0] || 'Bank / UPI',
-      toAccount: kind === 'transfer' ? toAccount : undefined,
       amount: num,
       note: note.trim() || undefined,
-      recurring: kind === 'transfer' ? false : recurring || undefined,
+      recurring: recurring || undefined,
     };
     onSave(entry, Boolean(editingEntry));
   }
 
-  const catOptions = kind === 'transfer' ? [] : categories[kind];
+  const catOptions = categories[kind];
   const parsedAmount = Number(amount) || 0;
 
   return (
@@ -288,100 +270,74 @@ export function WalletEntrySheet({
             </div>
           </div>
 
-          {/* Category / Transfer Accounts */}
-          {kind !== 'transfer' ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {catOptions.map((c) => (
-                  <span
-                    key={c}
-                    className={`shrink-0 inline-flex items-center rounded-xl border text-xs transition ${
-                      category === c
-                        ? 'border-blue-500 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
-                        : 'border-blue-200/75 dark:border-blue-400/20 bg-white/80 dark:bg-[#0a1222] text-slate-700 dark:text-zinc-300'
-                    }`}
-                  >
-                    <button type="button" onClick={() => setCategory(c)} className="px-2.5 py-1">
-                      {c}
+          {/* Category */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {catOptions.map((c) => (
+                <span
+                  key={c}
+                  className={`shrink-0 inline-flex items-center rounded-xl border text-xs transition ${
+                    category === c
+                      ? 'border-blue-500 bg-blue-50 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-semibold'
+                      : 'border-blue-200/75 dark:border-blue-400/20 bg-white/80 dark:bg-[#0a1222] text-slate-700 dark:text-zinc-300'
+                  }`}
+                >
+                  <button type="button" onClick={() => setCategory(c)} className="px-2.5 py-1">
+                    {c}
+                  </button>
+                  {catOptions.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${c}`}
+                      onClick={() => {
+                        onDeleteCategory(kind, c);
+                        if (category === c) {
+                          setCategory(catOptions.find((x) => x !== c) || 'Other');
+                        }
+                      }}
+                      className="pr-1.5 text-slate-500 hover:text-rose-500"
+                    >
+                      <X size={11} />
                     </button>
-                    {catOptions.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Delete ${c}`}
-                        onClick={() => {
-                          onDeleteCategory(kind, c);
-                          if (category === c) {
-                            setCategory(catOptions.find((x) => x !== c) || 'Other');
-                          }
-                        }}
-                        className="pr-1.5 text-slate-500 hover:text-rose-500"
-                      >
-                        <X size={11} />
-                      </button>
-                    )}
-                  </span>
-                ))}
+                  )}
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => setAddingCat((v) => !v)}
+                className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-dashed border-blue-400 dark:border-sky-400/40 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-sky-400"
+              >
+                <Plus size={12} /> New
+              </button>
+            </div>
+            {addingCat && (
+              <div className="flex gap-1.5">
+                <input
+                  autoFocus
+                  value={newCatInput}
+                  onChange={(e) => setNewCatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateCategory();
+                    }
+                  }}
+                  placeholder="New category name…"
+                  className="input-base flex-1 py-1 text-base sm:text-xs"
+                />
                 <button
                   type="button"
-                  onClick={() => setAddingCat((v) => !v)}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-dashed border-blue-400 dark:border-sky-400/40 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-sky-400"
+                  onClick={handleCreateCategory}
+                  className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-semibold"
                 >
-                  <Plus size={12} /> New
+                  Add
                 </button>
               </div>
-              {addingCat && (
-                <div className="flex gap-1.5">
-                  <input
-                    autoFocus
-                    value={newCatInput}
-                    onChange={(e) => setNewCatInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleCreateCategory();
-                      }
-                    }}
-                    placeholder="New category name…"
-                    className="input-base flex-1 py-1 text-base sm:text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCreateCategory}
-                    className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-semibold"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">From account</span>
-                <select value={account} onChange={(e) => setAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                  {accounts.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">To account</span>
-                <select value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="input-base py-1.5 text-xs">
-                  {accounts.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Account Chips */}
-          {kind !== 'transfer' && (
-            <div className="space-y-1.5">
+          <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                 <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">Account:</span>
                 {accounts.map((acc) => (
@@ -431,7 +387,6 @@ export function WalletEntrySheet({
                 </div>
               )}
             </div>
-          )}
 
           {/* Note + Monthly Repeat Toggle */}
           <div className="space-y-2">
@@ -444,37 +399,39 @@ export function WalletEntrySheet({
                   handleSubmit();
                 }
               }}
-              placeholder="Reason / note (e.g. Swiggy, Rent, Electricity…)"
+              placeholder={
+                kind === 'family'
+                  ? 'Reason / note (e.g. Parents, Home expenses, Gift…)'
+                  : 'Reason / note (e.g. Swiggy, Rent, Electricity…)'
+              }
               className="input-base text-base sm:text-sm py-1.5"
             />
-            {kind !== 'transfer' && (
-              <button
-                type="button"
-                onClick={() => setRecurring((r) => !r)}
-                aria-pressed={recurring}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs transition ${
-                  recurring
-                    ? 'border-blue-300 bg-blue-50/75 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
-                    : 'border-blue-100/80 dark:border-white/10 text-slate-600 dark:text-slate-300'
+            <button
+              type="button"
+              onClick={() => setRecurring((r) => !r)}
+              aria-pressed={recurring}
+              className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs transition ${
+                recurring
+                  ? 'border-blue-300 bg-blue-50/75 text-blue-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300'
+                  : 'border-blue-100/80 dark:border-white/10 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Repeat size={13} />
+                Repeat every month (fixed bill / contribution)
+              </span>
+              <span
+                className={`inline-block w-8 h-[18px] rounded-full p-0.5 transition-colors ${
+                  recurring ? 'bg-blue-600 dark:bg-sky-500' : 'bg-slate-200 dark:bg-slate-700'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Repeat size={13} />
-                  Repeat every month (fixed bill / SIP)
-                </span>
                 <span
-                  className={`inline-block w-8 h-[18px] rounded-full p-0.5 transition-colors ${
-                    recurring ? 'bg-blue-600 dark:bg-sky-500' : 'bg-slate-200 dark:bg-slate-700'
+                  className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${
+                    recurring ? 'translate-x-3.5' : 'translate-x-0'
                   }`}
-                >
-                  <span
-                    className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${
-                      recurring ? 'translate-x-3.5' : 'translate-x-0'
-                    }`}
-                  />
-                </span>
-              </button>
-            )}
+                />
+              </span>
+            </button>
           </div>
         </div>
 

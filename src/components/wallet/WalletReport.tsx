@@ -26,7 +26,7 @@ export type AccountSummaryRow = {
 
 export type CategoryBreakdownRow = {
   category: string;
-  kind: 'expense' | 'saving';
+  kind: 'expense' | 'saving' | 'family';
   total: number;
   count: number;
 };
@@ -38,6 +38,7 @@ type Props = {
   totalIncome: number;
   totalExpenses: number;
   totalSavings: number;
+  totalFamily: number;
   cashInHand: number;
   savingsGoal: number;
   entries: SalaryEntry[];
@@ -63,11 +64,13 @@ function WalletDonut({
   totalIncome,
   totalExpenses,
   totalSavings,
+  totalFamily,
   cashInHand,
 }: {
   totalIncome: number;
   totalExpenses: number;
   totalSavings: number;
+  totalFamily: number;
   cashInHand: number;
 }) {
   const size = 98;
@@ -76,18 +79,20 @@ function WalletDonut({
   const circ = 2 * Math.PI * r;
 
   const positiveLeft = Math.max(0, cashInHand);
-  const base = Math.max(totalIncome, totalExpenses + totalSavings + positiveLeft, 1);
+  const base = Math.max(totalIncome, totalExpenses + totalFamily + totalSavings + positiveLeft, 1);
 
   const expShare = Math.min(1, totalExpenses / base);
-  const savShare = Math.min(1 - expShare, totalSavings / base);
-  const leftShare = Math.max(0, 1 - expShare - savShare);
+  const famShare = Math.min(1 - expShare, totalFamily / base);
+  const savShare = Math.min(1 - expShare - famShare, totalSavings / base);
+  const leftShare = Math.max(0, 1 - expShare - famShare - savShare);
 
   const expLen = expShare * circ;
+  const famLen = famShare * circ;
   const savLen = savShare * circ;
   const leftLen = leftShare * circ;
 
   const savePct = totalIncome > 0 ? Math.round((totalSavings / totalIncome) * 100) : 0;
-  const hasAny = totalIncome > 0 || totalExpenses > 0 || totalSavings > 0;
+  const hasAny = totalIncome > 0 || totalExpenses > 0 || totalFamily > 0 || totalSavings > 0;
 
   return (
     <div className="relative flex flex-col items-center justify-center shrink-0">
@@ -110,12 +115,12 @@ function WalletDonut({
             stroke="#0ea5e9"
             strokeWidth={stroke}
             strokeDasharray={`${leftLen} ${circ}`}
-            strokeDashoffset={-(expLen + savLen)}
+            strokeDashoffset={-(expLen + famLen + savLen)}
             strokeLinecap="butt"
             style={
               {
                 '--ring-circ': circ,
-                '--ring-offset': -(expLen + savLen),
+                '--ring-offset': -(expLen + famLen + savLen),
               } as React.CSSProperties
             }
             className="animate-ring-draw transition-all duration-500"
@@ -130,6 +135,26 @@ function WalletDonut({
             stroke="#10b981"
             strokeWidth={stroke}
             strokeDasharray={`${savLen} ${circ}`}
+            strokeDashoffset={-(expLen + famLen)}
+            strokeLinecap="butt"
+            style={
+              {
+                '--ring-circ': circ,
+                '--ring-offset': -(expLen + famLen),
+              } as React.CSSProperties
+            }
+            className="animate-ring-draw transition-all duration-500"
+          />
+        )}
+        {hasAny && famLen > 0.5 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth={stroke}
+            strokeDasharray={`${famLen} ${circ}`}
             strokeDashoffset={-expLen}
             strokeLinecap="butt"
             style={
@@ -181,6 +206,7 @@ export function WalletReport({
   totalIncome,
   totalExpenses,
   totalSavings,
+  totalFamily,
   cashInHand,
   savingsGoal,
   entries,
@@ -202,7 +228,7 @@ export function WalletReport({
   onClearMonth,
 }: Props) {
   const [reportTab, setReportTab] = useState<ReportTab>('overview');
-  const [catFilter, setCatFilter] = useState<'all' | 'expense' | 'saving'>('all');
+  const [catFilter, setCatFilter] = useState<'all' | 'expense' | 'family' | 'saving'>('all');
   const [menuOpen, setMenuOpen] = useState(false);
   const [addingAcc, setAddingAcc] = useState(false);
   const [newAcc, setNewAcc] = useState('');
@@ -404,6 +430,7 @@ export function WalletReport({
                 totalIncome={totalIncome}
                 totalExpenses={totalExpenses}
                 totalSavings={totalSavings}
+                totalFamily={totalFamily}
                 cashInHand={cashInHand}
               />
               <div className="flex-1 min-w-0 space-y-1 text-xs">
@@ -424,6 +451,15 @@ export function WalletReport({
                   </span>
                   <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-300">
                     -{formatINR(totalExpenses)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    Family Contrib.
+                  </span>
+                  <span className="font-semibold tabular-nums text-amber-600 dark:text-amber-300">
+                    -{formatINR(totalFamily)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -532,20 +568,20 @@ export function WalletReport({
               </p>
             ) : (
               <>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1">
-                    {(['all', 'expense', 'saving'] as const).map((k) => (
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1 overflow-x-auto">
+                    {(['all', 'expense', 'family', 'saving'] as const).map((k) => (
                       <button
                         key={k}
                         type="button"
                         onClick={() => setCatFilter(k)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold capitalize transition whitespace-nowrap ${
                           catFilter === k
                             ? 'bg-white text-blue-700 shadow-sm dark:bg-sky-500/20 dark:text-sky-300'
                             : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10'
                         }`}
                       >
-                        {k === 'all' ? 'All' : k === 'expense' ? 'Expenses' : 'Savings'}
+                        {k === 'all' ? 'All' : k === 'expense' ? 'Expenses' : k === 'family' ? 'Family' : 'Savings'}
                       </button>
                     ))}
                   </div>
@@ -570,7 +606,16 @@ export function WalletReport({
                       >
                         <div className="flex items-center justify-between text-xs mb-1">
                           <span className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-100 truncate">
-                            <Tag size={11} className={item.kind === 'saving' ? 'text-emerald-500' : 'text-rose-500'} />
+                            <Tag
+                              size={11}
+                              className={
+                                item.kind === 'saving'
+                                  ? 'text-emerald-500'
+                                  : item.kind === 'family'
+                                  ? 'text-amber-500'
+                                  : 'text-rose-500'
+                              }
+                            />
                             <span className="truncate">{item.category}</span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-300 font-normal">({item.count}x)</span>
                           </span>
@@ -584,6 +629,8 @@ export function WalletReport({
                             className={`animate-bar-right h-full rounded-full ${
                               item.kind === 'saving'
                                 ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                                : item.kind === 'family'
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-400'
                                 : 'bg-gradient-to-r from-rose-500 to-amber-400'
                             }`}
                             style={{ width: `${barPct}%`, animationDelay: `${idx * 35}ms` }}

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowLeftRight,
   ArrowUpRight,
   CheckCircle2,
   ChevronLeft,
@@ -17,6 +16,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -36,7 +36,7 @@ export type CalendarEvent = {
 type WalletEntry = {
   id: string;
   date: string;
-  kind: 'expense' | 'saving' | 'income' | 'transfer';
+  kind: 'expense' | 'saving' | 'income' | 'family';
   category: string;
   account: string;
   toAccount?: string;
@@ -258,7 +258,7 @@ export function HomeCalendarModal({
     [monthWalletEntries, selectedDate]
   );
   const dayWalletOut = useMemo(
-    () => dayWallet.filter((w) => w.kind === 'expense').reduce((s, w) => s + w.amount, 0),
+    () => dayWallet.filter((w) => w.kind === 'expense' || w.kind === 'family').reduce((s, w) => s + w.amount, 0),
     [dayWallet]
   );
   const dayWalletSaved = useMemo(
@@ -970,7 +970,7 @@ export function HomeCalendarModal({
                                 ? PiggyBank
                                 : w.kind === 'income'
                                 ? TrendingUp
-                                : ArrowLeftRight;
+                                : Users;
                             const colorClass =
                               w.kind === 'expense'
                                 ? 'text-rose-600 dark:text-red-400'
@@ -979,20 +979,19 @@ export function HomeCalendarModal({
                                 : w.kind === 'income'
                                 ? 'text-blue-600 dark:text-sky-400'
                                 : 'text-amber-600 dark:text-amber-400';
-                            const sign = w.kind === 'expense' ? '-' : w.kind === 'income' ? '+' : '';
+                            const sign =
+                              w.kind === 'expense' || w.kind === 'family' ? '-' : w.kind === 'income' ? '+' : '';
                             return (
                               <div key={w.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
                                 <div className="min-w-0 flex-1 flex items-center gap-2">
                                   <Icon size={12} className={`${colorClass} shrink-0`} />
                                   <div className="min-w-0">
                                     <span className="flex items-center gap-1 truncate font-medium text-slate-800 dark:text-slate-100">
-                                      <span className="truncate">
-                                        {w.kind === 'transfer' ? `${w.account} → ${w.toAccount}` : w.category}
-                                      </span>
+                                      <span className="truncate">{w.category}</span>
                                       {w.recurring && <Repeat size={10} className="text-blue-500 shrink-0" />}
                                     </span>
                                     <span className="block truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                                      {w.kind !== 'transfer' ? w.account : 'Transfer'}
+                                      {w.account}
                                       {w.note ? ` · ${w.note}` : ''}
                                     </span>
                                   </div>

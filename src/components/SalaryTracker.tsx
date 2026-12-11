@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  ArrowLeftRight,
   ChevronDown,
   Pencil,
   PiggyBank,
@@ -13,6 +13,7 @@ import {
   TrendingDown,
   TrendingUp,
   Undo2,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -37,7 +38,7 @@ import { WalletEntrySheet } from './wallet/WalletEntrySheet';
 import { WalletReport, type AccountSummaryRow, type CategoryBreakdownRow } from './wallet/WalletReport';
 
 function KindBadgeIcon({ kind }: { kind: EntryKind }) {
-  const meta = KIND_META[kind];
+  const meta = KIND_META[kind] ?? KIND_META.family;
   const Icon =
     kind === 'expense'
       ? TrendingDown
@@ -45,7 +46,7 @@ function KindBadgeIcon({ kind }: { kind: EntryKind }) {
       ? PiggyBank
       : kind === 'income'
       ? TrendingUp
-      : ArrowLeftRight;
+      : Users;
   return (
     <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${meta.badgeClass}`}>
       <Icon size={13} />
@@ -57,21 +58,21 @@ function dayNetDisplay(entries: SalaryEntry[]): { text: string; className: strin
   const exp = entries.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0);
   const sav = entries.filter((e) => e.kind === 'saving').reduce((s, e) => s + e.amount, 0);
   const inc = entries.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0);
-  const trn = entries.filter((e) => e.kind === 'transfer').reduce((s, e) => s + e.amount, 0);
+  const fam = entries.filter((e) => e.kind === 'family').reduce((s, e) => s + e.amount, 0);
 
-  if (inc > 0 && exp === 0 && sav === 0) {
+  if (inc > 0 && exp === 0 && sav === 0 && fam === 0) {
     return { text: `+${formatINR(inc)}`, className: 'text-blue-600 dark:text-sky-400' };
   }
-  if (sav > 0 && exp === 0 && inc === 0) {
+  if (sav > 0 && exp === 0 && inc === 0 && fam === 0) {
     return { text: formatINR(sav), className: 'text-emerald-600 dark:text-emerald-400' };
   }
-  if (exp > 0 && inc === 0 && sav === 0) {
+  if (fam > 0 && exp === 0 && inc === 0 && sav === 0) {
+    return { text: `-${formatINR(fam)}`, className: 'text-amber-600 dark:text-amber-400' };
+  }
+  if (exp > 0 && inc === 0 && sav === 0 && fam === 0) {
     return { text: `-${formatINR(exp)}`, className: 'text-rose-600 dark:text-red-400' };
   }
-  if (exp === 0 && sav === 0 && inc === 0 && trn > 0) {
-    return { text: `⇄ ${formatINR(trn)}`, className: 'text-amber-600 dark:text-amber-400' };
-  }
-  const net = inc - exp - sav;
+  const net = inc - exp - sav - fam;
   return {
     text: `${net > 0 ? '+' : net < 0 ? '-' : ''}${formatINR(Math.abs(net))}`,
     className:
@@ -214,18 +215,20 @@ export function SalaryTracker({
     () => monthData.entries.filter((e) => e.kind === 'saving').reduce((s, e) => s + e.amount, 0),
     [monthData.entries]
   );
-  const transferTotal = useMemo(
-    () => monthData.entries.filter((e) => e.kind === 'transfer').reduce((s, e) => s + e.amount, 0),
+  const totalFamily = useMemo(
+    () => monthData.entries.filter((e) => e.kind === 'family').reduce((s, e) => s + e.amount, 0),
     [monthData.entries]
   );
-  const cashInHand = totalIncome - totalExpenses - totalSavings;
+  const cashInHand = totalIncome - totalExpenses - totalSavings - totalFamily;
 
   const animBalance = useAnimatedNumber(cashInHand);
   const animExpenses = useAnimatedNumber(totalExpenses);
+  const animFamily = useAnimatedNumber(totalFamily);
   const animSavings = useAnimatedNumber(totalSavings);
 
   const expensePct = totalIncome > 0 ? Math.min(100, (totalExpenses / totalIncome) * 100) : 0;
-  const savingPct = totalIncome > 0 ? Math.min(100 - expensePct, (totalSavings / totalIncome) * 100) : 0;
+  const familyPct = totalIncome > 0 ? Math.min(100 - expensePct, (totalFamily / totalIncome) * 100) : 0;
+  const savingPct = totalIncome > 0 ? Math.min(100 - expensePct - familyPct, (totalSavings / totalIncome) * 100) : 0;
   const goal = monthData.savingsGoal || 0;
   const goalPct = goal > 0 ? Math.min(100, Math.round((totalSavings / goal) * 100)) : 0;
 
@@ -234,8 +237,8 @@ export function SalaryTracker({
   const safeDaily = Math.max(0, cashInHand) / remainingDays;
 
   const counts = useMemo(() => {
-    const c = { expense: 0, saving: 0, income: 0, transfer: 0 };
-    for (const e of monthData.entries) c[e.kind]++;
+    const c = { expense: 0, saving: 0, income: 0, family: 0 };
+    for (const e of monthData.entries) if (e.kind in c) c[e.kind]++;
     return c;
   }, [monthData.entries]);
 
@@ -264,21 +267,12 @@ export function SalaryTracker({
       const acc = e.account || primaryAcc;
       const cur = map.get(acc) || { inflow: 0, outflow: 0, count: 0 };
       cur.count++;
-      if (e.kind === 'expense' || e.kind === 'saving') {
+      if (e.kind === 'expense' || e.kind === 'saving' || e.kind === 'family') {
         cur.outflow += e.amount;
         map.set(acc, cur);
       } else if (e.kind === 'income') {
         cur.inflow += e.amount;
         map.set(acc, cur);
-      } else if (e.kind === 'transfer') {
-        cur.outflow += e.amount;
-        map.set(acc, cur);
-        if (e.toAccount) {
-          const dest = map.get(e.toAccount) || { inflow: 0, outflow: 0, count: 0 };
-          dest.inflow += e.amount;
-          dest.count++;
-          map.set(e.toAccount, dest);
-        }
       }
     }
     return [...map.entries()].map(([account, v]) => ({
@@ -291,9 +285,9 @@ export function SalaryTracker({
   }, [monthData, store.accounts]);
 
   const categoryBreakdown = useMemo<CategoryBreakdownRow[]>(() => {
-    const map = new Map<string, { kind: 'expense' | 'saving'; total: number; count: number }>();
+    const map = new Map<string, { kind: 'expense' | 'saving' | 'family'; total: number; count: number }>();
     for (const e of monthData.entries) {
-      if (e.kind !== 'expense' && e.kind !== 'saving') continue;
+      if (e.kind !== 'expense' && e.kind !== 'saving' && e.kind !== 'family') continue;
       const key = `${e.kind}:${e.category}`;
       const cur = map.get(key) || { kind: e.kind, total: 0, count: 0 };
       cur.total += e.amount;
@@ -343,7 +337,7 @@ export function SalaryTracker({
   const filteredNet = useMemo(
     () =>
       filteredEntries.reduce(
-        (s, e) => s + (e.kind === 'income' ? e.amount : e.kind === 'transfer' ? 0 : -e.amount),
+        (s, e) => s + (e.kind === 'income' ? e.amount : -e.amount),
         0
       ),
     [filteredEntries]
@@ -393,12 +387,12 @@ export function SalaryTracker({
     setFlashKey((k) => k + 1);
     notify(isEdit ? 'Entry updated' : 'Entry saved');
     onInsert?.(
-      entry.kind === 'expense'
+      entry.kind === 'expense' || entry.kind === 'family'
         ? `-${formatINR(entry.amount)}`
         : entry.kind === 'income'
         ? `+${formatINR(entry.amount)}`
         : formatINR(entry.amount),
-      entry.kind === 'transfer' ? `${entry.account} → ${entry.toAccount}` : entry.category
+      entry.category
     );
   }
 
@@ -518,7 +512,7 @@ export function SalaryTracker({
     });
   }
 
-  function handleAddCategory(targetKind: 'expense' | 'saving' | 'income', name: string) {
+  function handleAddCategory(targetKind: EntryKind, name: string) {
     setStore((prev) => ({
       ...prev,
       categories: { ...prev.categories, [targetKind]: [...prev.categories[targetKind], name] },
@@ -526,7 +520,7 @@ export function SalaryTracker({
     notify(`Category "${name}" added`);
   }
 
-  function handleDeleteCategory(targetKind: 'expense' | 'saving' | 'income', name: string) {
+  function handleDeleteCategory(targetKind: EntryKind, name: string) {
     if (store.categories[targetKind].length <= 1) return;
     setStore((prev) => ({
       ...prev,
@@ -660,10 +654,10 @@ export function SalaryTracker({
       subClass: 'text-blue-600 dark:text-sky-400',
     },
     {
-      kind: 'transfer',
-      title: 'Transfer',
-      sub: counts.transfer > 0 ? `${formatINR(transferTotal)} · ${counts.transfer}` : 'Move funds',
-      icon: ArrowLeftRight,
+      kind: 'family',
+      title: 'Family Contrib.',
+      sub: counts.family > 0 ? `${formatINR(totalFamily)} · ${counts.family}` : 'Parents / home',
+      icon: Users,
       iconBg: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
       subClass: 'text-amber-600/90 dark:text-amber-400',
     },
@@ -687,7 +681,7 @@ export function SalaryTracker({
   const unitLabel = isDateGrouped ? 'days' : 'entries';
 
   return (
-    <div className="space-y-3">
+    <div className="w-full min-w-0 space-y-3">
       {/* 1. Vibrant Cobalt-Periwinkle Hero Card */}
       <section
         key={flashKey}
@@ -763,10 +757,14 @@ export function SalaryTracker({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             <div>
               <span className="block text-[10px] font-medium text-indigo-100/90">Spent</span>
               <b className="text-xs sm:text-sm font-bold tabular-nums text-rose-100">{formatINR(animExpenses)}</b>
+            </div>
+            <div>
+              <span className="block text-[10px] font-medium text-indigo-100/90">Family</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-amber-200">{formatINR(animFamily)}</b>
             </div>
             <div>
               <span className="block text-[10px] font-medium text-indigo-100/90">Saved</span>
@@ -782,9 +780,14 @@ export function SalaryTracker({
 
           <div className="h-1.5 rounded-full bg-white/20 flex overflow-hidden">
             <div
-              className="progress-shimmer h-full bg-gradient-to-r from-rose-400 via-rose-300 to-amber-200 transition-all duration-500"
+              className="progress-shimmer h-full bg-gradient-to-r from-rose-400 via-rose-300 to-red-200 transition-all duration-500"
               style={{ width: `${expensePct}%` }}
               title="Expenses"
+            />
+            <div
+              className="progress-shimmer h-full bg-gradient-to-r from-amber-300 via-orange-200 to-amber-100 transition-all duration-500"
+              style={{ width: `${familyPct}%` }}
+              title="Family Contribution"
             />
             <div
               className="progress-shimmer h-full bg-gradient-to-r from-emerald-300 via-teal-200 to-white transition-all duration-500"
@@ -1012,7 +1015,7 @@ export function SalaryTracker({
           <div className="animate-accordion panel !p-2.5 space-y-2 text-[11px]">
             <div className="flex items-center gap-1.5 overflow-x-auto">
               <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0">Type:</span>
-              {(['all', 'expense', 'saving', 'income', 'transfer'] as const).map((k) => (
+              {(['all', 'expense', 'family', 'saving', 'income'] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -1153,7 +1156,7 @@ export function SalaryTracker({
           <p className="mt-1 max-w-[230px] text-xs leading-5 text-slate-600 dark:text-slate-300">
             {hasActiveFilters
               ? 'Try adjusting your search or active filters.'
-              : 'Set your salary above and log expenses, savings, or transfers.'}
+              : 'Set your salary above and log expenses, savings, or family support.'}
           </p>
           {hasActiveFilters ? (
             <button
@@ -1177,7 +1180,7 @@ export function SalaryTracker({
         <div key={`wal-pg-${safePage}-${showAll}`} className="space-y-2">
           {visibleDayGroups.map(([date, dayItems], idx) => {
             const isOpen = openDay === date;
-            const summaryCats = [...new Set(dayItems.map((e) => (e.kind === 'transfer' ? `${e.account}→${e.toAccount}` : e.category)))];
+            const summaryCats = [...new Set(dayItems.map((e) => e.category))];
             const dayNotes = [...new Set(dayItems.map((e) => e.note?.trim()).filter(Boolean))];
             const net = dayNetDisplay(dayItems);
             const hasRecurring = dayItems.some((e) => e.recurring);
@@ -1231,7 +1234,7 @@ export function SalaryTracker({
                 {isOpen && (
                   <div className="animate-accordion border-t border-slate-100 dark:border-white/10">
                     {dayItems.map((e) => {
-                      const meta = KIND_META[e.kind];
+                      const meta = KIND_META[e.kind] ?? KIND_META.family;
                       return (
                         <div
                           key={e.id}
@@ -1244,19 +1247,17 @@ export function SalaryTracker({
                             onClick={() => openAdd(e.kind, e)}
                           >
                             <span className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                              <span className="truncate">
-                                {e.kind === 'transfer' ? `${e.account} → ${e.toAccount}` : e.category}
-                              </span>
+                              <span className="truncate">{e.category}</span>
                               {e.recurring && (
                                 <Repeat size={11} className="shrink-0 text-blue-600 dark:text-sky-400" />
                               )}
                             </span>
                             <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
-                              {e.kind !== 'transfer' ? e.account || 'Bank / UPI' : 'Transfer'}
+                              {e.account || 'Bank / UPI'}
                             </span>
                             {e.note && (
                               <span className="mt-0.5 block text-[11px] font-medium text-indigo-700 dark:text-sky-300 break-words">
-                                {e.kind === 'expense' ? 'Reason: ' : 'Note: '}
+                                {e.kind === 'expense' || e.kind === 'family' ? 'Reason: ' : 'Note: '}
                                 {e.note}
                               </span>
                             )}
@@ -1302,7 +1303,7 @@ export function SalaryTracker({
         /* Flat Amount-Sorted View when user sorts by Highest/Lowest */
         <section key={`wal-flat-${safePage}-${showAll}`} className="panel !p-0 overflow-hidden divide-y divide-blue-100/80 dark:divide-white/10">
           {visibleFlatEntries.map((e, idx) => {
-            const meta = KIND_META[e.kind];
+            const meta = KIND_META[e.kind] ?? KIND_META.family;
             return (
               <div
                 key={e.id}
@@ -1316,14 +1317,14 @@ export function SalaryTracker({
                   className="min-w-0 flex-1 text-left"
                 >
                   <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {e.kind === 'transfer' ? `${e.account} → ${e.toAccount}` : e.category}
+                    {e.category}
                   </span>
                   <span className="block truncate text-[11px] text-slate-600 dark:text-slate-300">
-                    {shortDayLabel(e.date)} · {e.kind !== 'transfer' ? e.account : 'Transfer'}
+                    {shortDayLabel(e.date)} · {e.account || 'Bank / UPI'}
                   </span>
                   {e.note && (
                     <span className="mt-0.5 block text-[11px] font-medium text-indigo-700 dark:text-sky-300 break-words">
-                      {e.kind === 'expense' ? 'Reason: ' : 'Note: '}
+                      {e.kind === 'expense' || e.kind === 'family' ? 'Reason: ' : 'Note: '}
                       {e.note}
                     </span>
                   )}
@@ -1387,6 +1388,7 @@ export function SalaryTracker({
           totalIncome={totalIncome}
           totalExpenses={totalExpenses}
           totalSavings={totalSavings}
+          totalFamily={totalFamily}
           cashInHand={cashInHand}
           savingsGoal={goal}
           entries={monthData.entries}
@@ -1414,153 +1416,161 @@ export function SalaryTracker({
       </div>
 
       {/* Wallet Quick Add Chooser */}
-      {addMenuOpen && (
-        <div className="fixed inset-0 z-50">
-          <button
-            type="button"
-            className="animate-fade-in absolute inset-0 bg-black/60 backdrop-blur-[2px]"
-            aria-label="Close wallet add menu"
-            onClick={() => setAddMenuOpen(false)}
-          />
-          <div className="animate-sheet-up absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-[28px] bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-x border-blue-200/80 dark:border-blue-400/20 px-4 pt-3 pb-[calc(18px+env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3.5" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white text-center mb-4">Add to Wallet</h3>
-            <div className="grid grid-cols-2 gap-2.5">
-              {(
-                [
-                  {
-                    kind: 'expense' as EntryKind,
-                    title: 'Expense',
-                    sub: 'Bills, food, rent',
-                    icon: <TrendingDown size={17} />,
-                    grad: 'from-rose-500 via-red-500 to-rose-700',
-                    shadow: 'shadow-rose-500/25',
-                  },
-                  {
-                    kind: 'saving' as EntryKind,
-                    title: 'Saving',
-                    sub: 'SIP, FD, reserve',
-                    icon: <PiggyBank size={17} />,
-                    grad: 'from-emerald-500 via-emerald-600 to-teal-700',
-                    shadow: 'shadow-emerald-500/25',
-                  },
-                  {
-                    kind: 'income' as EntryKind,
-                    title: 'Extra Income',
-                    sub: 'Bonus, freelance',
-                    icon: <TrendingUp size={17} />,
-                    grad: 'from-indigo-500 via-violet-500 to-purple-700',
-                    shadow: 'shadow-indigo-500/25',
-                  },
-                  {
-                    kind: 'transfer' as EntryKind,
-                    title: 'Transfer',
-                    sub: 'Move accounts',
-                    icon: <ArrowLeftRight size={17} />,
-                    grad: 'from-amber-500 via-orange-500 to-amber-700',
-                    shadow: 'shadow-amber-500/25',
-                  },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.kind}
-                  type="button"
-                  onClick={() => {
-                    setAddMenuOpen(false);
-                    openAdd(item.kind);
-                  }}
-                  className={`relative overflow-hidden min-h-[100px] rounded-2xl bg-gradient-to-br ${item.grad} p-3 text-left text-white shadow-md ${item.shadow} flex flex-col justify-between hover:-translate-y-0.5 active:scale-95 transition-all`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-4 -right-4 w-14 h-14 rounded-full bg-white/15 blur-sm"
-                  />
-                  <span className="relative z-10 w-8 h-8 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                    {item.icon}
-                  </span>
-                  <div className="relative z-10 mt-2">
-                    <b className="block text-[13px] font-bold leading-tight">{item.title}</b>
-                    <span className="block text-[10.5px] text-white/85 leading-tight mt-0.5 truncate">{item.sub}</span>
-                  </div>
-                </button>
-              ))}
+      {addMenuOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50">
+            <button
+              type="button"
+              className="animate-fade-in absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+              aria-label="Close wallet add menu"
+              onClick={() => setAddMenuOpen(false)}
+            />
+            <div className="animate-sheet-up absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-[28px] bg-white/95 dark:bg-[#070c18]/95 backdrop-blur-xl border-t border-x border-blue-200/80 dark:border-blue-400/20 px-4 pt-3 pb-[calc(18px+env(safe-area-inset-bottom))] shadow-2xl">
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3.5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white text-center mb-4">Add to Wallet</h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    {
+                      kind: 'expense' as EntryKind,
+                      title: 'Expense',
+                      sub: 'Bills, food, rent',
+                      icon: <TrendingDown size={17} />,
+                      grad: 'from-rose-500 via-red-500 to-rose-700',
+                      shadow: 'shadow-rose-500/25',
+                    },
+                    {
+                      kind: 'saving' as EntryKind,
+                      title: 'Saving',
+                      sub: 'SIP, FD, reserve',
+                      icon: <PiggyBank size={17} />,
+                      grad: 'from-emerald-500 via-emerald-600 to-teal-700',
+                      shadow: 'shadow-emerald-500/25',
+                    },
+                    {
+                      kind: 'income' as EntryKind,
+                      title: 'Extra Income',
+                      sub: 'Bonus, freelance',
+                      icon: <TrendingUp size={17} />,
+                      grad: 'from-indigo-500 via-violet-500 to-purple-700',
+                      shadow: 'shadow-indigo-500/25',
+                    },
+                    {
+                      kind: 'family' as EntryKind,
+                      title: 'Family Contrib.',
+                      sub: 'Parents, home',
+                      icon: <Users size={17} />,
+                      grad: 'from-amber-500 via-orange-500 to-amber-700',
+                      shadow: 'shadow-amber-500/25',
+                    },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      openAdd(item.kind);
+                    }}
+                    className={`relative overflow-hidden min-h-[100px] rounded-2xl bg-gradient-to-br ${item.grad} p-3 text-left text-white shadow-md ${item.shadow} flex flex-col justify-between hover:-translate-y-0.5 active:scale-95 transition-all`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-4 -right-4 w-14 h-14 rounded-full bg-white/15 blur-sm"
+                    />
+                    <span className="relative z-10 w-8 h-8 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                      {item.icon}
+                    </span>
+                    <div className="relative z-10 mt-2">
+                      <b className="block text-[13px] font-bold leading-tight">{item.title}</b>
+                      <span className="block text-[10.5px] text-white/85 leading-tight mt-0.5 truncate">{item.sub}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       {/* Add / Edit Bottom Sheet */}
-      {sheetOpen && (
-        <WalletEntrySheet
-          monthKey={monthKey}
-          initialKind={sheetKind}
-          initialDate={sheetDate}
-          editingEntry={editingEntry}
-          categories={store.categories}
-          accounts={store.accounts}
-          onClose={() => {
-            setSheetOpen(false);
-            setEditingEntry(null);
-          }}
-          onSave={handleSaveEntry}
-          onAddCategory={handleAddCategory}
-          onDeleteCategory={handleDeleteCategory}
-          onAddAccount={handleAddAccount}
-          notify={notify}
-          uidFn={uid}
-        />
-      )}
+      {sheetOpen &&
+        createPortal(
+          <WalletEntrySheet
+            monthKey={monthKey}
+            initialKind={sheetKind}
+            initialDate={sheetDate}
+            editingEntry={editingEntry}
+            categories={store.categories}
+            accounts={store.accounts}
+            onClose={() => {
+              setSheetOpen(false);
+              setEditingEntry(null);
+            }}
+            onSave={handleSaveEntry}
+            onAddCategory={handleAddCategory}
+            onDeleteCategory={handleDeleteCategory}
+            onAddAccount={handleAddAccount}
+            notify={notify}
+            uidFn={uid}
+          />,
+          document.body,
+        )}
 
       {/* Undo Bar */}
-      {undo && (
-        <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg whitespace-nowrap">
-          <span className="max-w-[180px] truncate">{undo.label}</span>
-          <button
-            type="button"
-            onClick={() => {
-              undo.action();
-              setUndo(null);
-            }}
-            className="font-bold flex items-center gap-1 text-blue-400"
-          >
-            <Undo2 size={14} /> Undo
-          </button>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setUndo(null)}
-            className="text-gray-400 hover:text-white"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      {undo &&
+        createPortal(
+          <div className="animate-toast-in fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] bg-gray-900 text-white rounded-lg px-3 py-2 text-sm flex items-center gap-3 shadow-lg whitespace-nowrap">
+            <span className="max-w-[180px] truncate">{undo.label}</span>
+            <button
+              type="button"
+              onClick={() => {
+                undo.action();
+                setUndo(null);
+              }}
+              className="font-bold flex items-center gap-1 text-blue-400"
+            >
+              <Undo2 size={14} /> Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setUndo(null)}
+              className="text-gray-400 hover:text-white"
+            >
+              <X size={14} />
+            </button>
+          </div>,
+          document.body,
+        )}
 
       {/* Clear Month Confirmation */}
-      {clearConfirm && (
-        <div className="animate-fade-in fixed inset-0 z-[70] bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3">
-          <div className="animate-pop-in bg-white dark:bg-[#0a0a0c] border border-slate-200 dark:border-white/15 rounded-2xl p-4 w-full max-w-sm shadow-2xl">
-            <b className="text-sm">Clear {formatMonthLabel(monthKey)} wallet entries?</b>
-            <p className="text-xs text-gray-500 my-2">Entries can be restored right away with Undo.</p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setClearConfirm(false)}
-                className="flex-1 py-2 border dark:border-white/15 rounded-xl active:scale-95 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={clearMonthNow}
-                className="flex-1 py-2 rounded-xl bg-red-600 text-white active:scale-95 transition"
-              >
-                Clear
-              </button>
+      {clearConfirm &&
+        createPortal(
+          <div className="animate-fade-in fixed inset-0 z-[70] bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3">
+            <div className="animate-pop-in bg-white dark:bg-[#0a0a0c] border border-slate-200 dark:border-white/15 rounded-2xl p-4 w-full max-w-sm shadow-2xl">
+              <b className="text-sm">Clear {formatMonthLabel(monthKey)} wallet entries?</b>
+              <p className="text-xs text-gray-500 my-2">Entries can be restored right away with Undo.</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setClearConfirm(false)}
+                  className="flex-1 py-2 border dark:border-white/15 rounded-xl active:scale-95 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={clearMonthNow}
+                  className="flex-1 py-2 rounded-xl bg-red-600 text-white active:scale-95 transition"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

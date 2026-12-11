@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, BarChart3, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, Heart, History, Home, Menu, PiggyBank, Plus, Receipt, RotateCcw, Settings, Sparkles, Sun, TrendingDown, TrendingUp, Upload, Wallet, Waves, X, Trash2, Pencil, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, GripVertical, Heart, History, Home, Menu, PiggyBank, Plus, Receipt, RotateCcw, Settings, Sparkles, Sun, TrendingDown, TrendingUp, Upload, Users, Wallet, Waves, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
-import { monthlyTotal, todaysExpense, remainingBudget } from './lib/calculator';
+import { monthlyTotal, remainingBudget } from './lib/calculator';
 import { currentMonthKey, formatINR, formatMonthLabel, MONTH_NAMES, todayISO, uid } from './lib/utils';
 import { exportMonthCSV } from './lib/csv';
 import { ToastProvider, useToast } from './components/Toast';
@@ -14,6 +14,7 @@ import { WalletEntrySheet } from './components/wallet/WalletEntrySheet';
 import { LS_KEY as WALLET_LS_KEY, loadSalaryStore, type EntryKind, type SalaryEntry } from './components/wallet/types';
 import { TodoReminder, useTodoReminderWatcher } from './components/TodoReminder';
 import { DailyNatureBanner } from './components/DailyNatureBanner';
+import { useAnimatedNumber } from './lib/useAnimatedNumber';
 import { type DailyQuote, ensureInitialDailyQuote, fetchLiveDailyQuote, getDailyQuoteTheme } from './lib/dailyQuote';
 
 const LS_LAST_BACKUP='busExpenseTracker.lastBackup';
@@ -158,7 +159,7 @@ function Tracker(){
   const [menuOpen,setMenuOpen]=useState(false);
   const [monthPickerOpen,setMonthPickerOpen]=useState(false);
   const [pickerYear,setPickerYear]=useState(()=>new Date().getFullYear());
-  const [splash,setSplash]=useState<'show'|'zoom'|'done'>('show');
+  const [splash,setSplash]=useState<'show'|'zoom'|'done'>('done');
   const [splashRun,setSplashRun]=useState(0);
   const lastHomeTap=useRef(0);
   const swipeRef=useRef<{x:number;y:number;time:number;locked:'h'|'v'|null}|null>(null);
@@ -166,6 +167,7 @@ function Tracker(){
   const [flyAngle,setFlyAngle]=useState(()=>Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
 
   useEffect(()=>{
+    if(splashRun===0)return;
     setSplash('show');
     const t1=setTimeout(()=>setSplash('zoom'),1450);
     const t2=setTimeout(()=>setSplash('done'),1860);
@@ -184,11 +186,24 @@ function Tracker(){
   function resetSwipeTransform(animate:boolean){
     const wrap=swipeWrapRef.current;
     if(!wrap)return;
+    const prevTimer=Number(wrap.dataset.resetTimer||0);
+    if(prevTimer){
+      window.clearTimeout(prevTimer);
+      delete wrap.dataset.resetTimer;
+    }
     if(animate){
       wrap.style.transition='transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
       wrap.style.transform='translate3d(0, 0, 0)';
       wrap.style.opacity='1';
       wrap.style.willChange='auto';
+      const id=window.setTimeout(()=>{
+        wrap.style.transition='';
+        wrap.style.transform='';
+        wrap.style.opacity='';
+        wrap.style.willChange='auto';
+        delete wrap.dataset.resetTimer;
+      },210);
+      wrap.dataset.resetTimer=String(id);
     }else{
       wrap.style.transition='none';
       wrap.style.transform='';
@@ -351,7 +366,7 @@ function Tracker(){
 
   const month=getActiveMonth(store); const rows=month.rows;
   const today=todayISO();
-  const total=monthlyTotal(rows); const todayTotal=todaysExpense(rows,today); const left=remainingBudget(month.budget,rows);
+  const total=monthlyTotal(rows);
   const budgetPct=month.budget>0?total/month.budget*100:0;
   const visibleColumns=store.schema.columns.filter(c=>!c.hidden);
 
@@ -439,12 +454,12 @@ function Tracker(){
     setHomeWalletKind(null);
     setWalletVersion(v=>v+1);
     setFlashKey(k=>k+1);
-    const label=entry.kind==='expense'?'Wallet expense saved':entry.kind==='saving'?'Saving added':entry.kind==='income'?'Income added':'Transfer recorded';
+    const label=entry.kind==='expense'?'Wallet expense saved':entry.kind==='saving'?'Saving added':entry.kind==='income'?'Income added':'Family contribution saved';
     notify(label);
-    const sign=entry.kind==='expense'?'-':entry.kind==='income'?'+':'';
-    triggerBurst(`${sign}${formatINR(entry.amount)}`,entry.kind==='transfer'?`${entry.account} → ${entry.toAccount}`:entry.category);
+    const sign=entry.kind==='expense'||entry.kind==='family'?'-':entry.kind==='income'?'+':'';
+    triggerBurst(`${sign}${formatINR(entry.amount)}`,entry.category);
   }
-  function addHomeWalletCategory(kind:'expense'|'saving'|'income',name:string){
+  function addHomeWalletCategory(kind:EntryKind,name:string){
     const cur=loadSalaryStore();
     if(cur.categories[kind].some(c=>c.toLowerCase()===name.toLowerCase()))return;
     const next={...cur,categories:{...cur.categories,[kind]:[...cur.categories[kind],name]}};
@@ -452,7 +467,7 @@ function Tracker(){
     setWalletVersion(v=>v+1);
     notify(`Category "${name}" added`);
   }
-  function deleteHomeWalletCategory(kind:'expense'|'saving'|'income',name:string){
+  function deleteHomeWalletCategory(kind:EntryKind,name:string){
     const cur=loadSalaryStore();
     if(cur.categories[kind].length<=1)return;
     const next={...cur,categories:{...cur.categories,[kind]:cur.categories[kind].filter(c=>c!==name)}};
@@ -713,22 +728,20 @@ function Tracker(){
       </div>
     </div>}
 
-    <div className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col':'flex-1 overflow-x-clip flex flex-col'}>
+    <div className={tab==='home'?'flex-1 min-h-0 w-full min-w-0 overflow-hidden flex flex-col':'flex-1 w-full min-w-0 overflow-x-clip flex flex-col'}>
     <div
       ref={swipeWrapRef}
       onTouchStart={handleTabTouchStart}
       onTouchMove={handleTabTouchMove}
       onTouchEnd={handleTabTouchEnd}
       onTouchCancel={()=>{swipeRef.current=null;resetSwipeTransform(true)}}
-      className={tab==='home'?'flex-1 min-h-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 flex flex-col touch-pan-y'}
+      className={tab==='home'?'flex-1 min-h-0 w-full min-w-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 w-full min-w-0 flex flex-col touch-pan-y'}
     >
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(102px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full min-w-0 max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(118px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
         total={total}
-        todayTotal={todayTotal}
-        left={left}
         budgetPct={budgetPct}
         dueTodoCount={dueTodoCount}
         visibleColumns={visibleColumns}
@@ -745,7 +758,7 @@ function Tracker(){
       />
     </main>}
 
-    {tab==='expenses'&&<main key={`expenses-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
+    {tab==='expenses'&&<main key={`expenses-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>
       {month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}
       <DailyExpenseTracker
         store={store}
@@ -764,15 +777,15 @@ function Tracker(){
       />
     </main>}
 
-    {tab==='history'&&<main key={`history-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3 space-y-3`}><ExpenseHistory store={store} month={month} onSelectMonth={key=>setStore(s=>setActiveMonth(s,key))} onDeleteMonth={deleteMonth} onEditRow={openSheet} onDeleteRow={removeRow} onExportCSV={()=>exportMonthCSV(month,store.schema)}/></main>}
+    {tab==='history'&&<main key={`history-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-xl mx-auto px-3 py-3 space-y-3`}><ExpenseHistory store={store} month={month} onSelectMonth={key=>setStore(s=>setActiveMonth(s,key))} onDeleteMonth={deleteMonth} onEditRow={openSheet} onDeleteRow={removeRow} onExportCSV={()=>exportMonthCSV(month,store.schema)}/></main>}
 
-    {tab==='stats'&&<main key={`stats-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><ExpenseStats store={store} month={month}/></main>}
+    {tab==='stats'&&<main key={`stats-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-xl mx-auto px-3 py-3`}><ExpenseStats store={store} month={month}/></main>}
 
-    {tab==='salary'&&<main key={`salary-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>{month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}<SalaryTracker monthKey={month.monthKey} notify={notify} onInsert={triggerBurst}/></main>}
+    {tab==='salary'&&<main key={`salary-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-4 space-y-3`}>{month.monthKey!==currentMonthKey()&&<div className="flex justify-end text-xs"><button onClick={()=>setStore(s=>setActiveMonth(s,currentMonthKey()))} className="glass-pill text-[11px] font-semibold text-blue-700 dark:text-sky-300">Back to today</button></div>}<SalaryTracker monthKey={month.monthKey} notify={notify} onInsert={triggerBurst}/></main>}
 
-    {tab==='todos'&&<main key="todos" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3`}><TodoReminder notify={notify} onInsert={triggerBurst}/></main>}
+    {tab==='todos'&&<main key="todos" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-xl mx-auto px-3 py-3`}><TodoReminder notify={notify} onInsert={triggerBurst}/></main>}
 
-    {tab==='settings'&&<main key="settings" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative max-w-xl mx-auto px-3 py-3 space-y-3`}><div><h2 className="glass-pill text-xs font-bold">Settings</h2></div>
+    {tab==='settings'&&<main key="settings" className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative w-full min-w-0 max-w-xl mx-auto px-3 py-3 space-y-3`}><div><h2 className="glass-pill text-xs font-bold">Settings</h2></div>
       <section className="panel space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -1036,12 +1049,12 @@ function Tracker(){
               onClick:()=>{setAddChooserOpen(false);setHomeWalletKind('expense')},
             },
             {
-              title:'Transfer',
-              sub:'Move accounts',
-              icon:<ArrowLeftRight size={16}/>,
+              title:'Family Contrib.',
+              sub:'Parents, home',
+              icon:<Users size={16}/>,
               grad:'from-amber-500 via-orange-500 to-amber-700',
               shadow:'shadow-amber-500/25',
-              onClick:()=>{setAddChooserOpen(false);setHomeWalletKind('transfer')},
+              onClick:()=>{setAddChooserOpen(false);setHomeWalletKind('family')},
             },
             {
               title:'Reminder',
@@ -1152,13 +1165,11 @@ function Tracker(){
 }
 
 function HomeDashboard({
-  month,storeMonths,total,todayTotal,left,budgetPct,dueTodoCount,visibleColumns,flashKey,walletVersion,userName,nameColor,nameGradient,onEditName,onNavigate,onQuickAdd,onQuickAddForDate,onBackToday
+  month,storeMonths,total,budgetPct,dueTodoCount,visibleColumns,flashKey,walletVersion,userName,nameColor,nameGradient,onEditName,onNavigate,onQuickAdd,onQuickAddForDate,onBackToday
 }:{
   month:ReturnType<typeof getActiveMonth>;
   storeMonths:Store['months'];
   total:number;
-  todayTotal:number;
-  left:number;
   budgetPct:number;
   dueTodoCount:number;
   visibleColumns:Store['schema']['columns'];
@@ -1201,10 +1212,10 @@ function HomeDashboard({
     }catch{setTodayEventsCount(0)}
   }
   const wallet=useMemo(()=>{
-    if(walletVersion<0)return {salary:0,expenses:0,savings:0,income:0,goal:0};
+    if(walletVersion<0)return {salary:0,expenses:0,savings:0,family:0,income:0,goal:0};
     try{
       const raw=localStorage.getItem('salaryTracker.v1');
-      if(!raw)return {salary:0,expenses:0,savings:0,income:0,goal:0};
+      if(!raw)return {salary:0,expenses:0,savings:0,family:0,income:0,goal:0};
       const parsed=JSON.parse(raw);
       const months=parsed.months||parsed;
       const m=months?.[month.monthKey]||{};
@@ -1213,9 +1224,10 @@ function HomeDashboard({
       const salary=m.salary??(prevKeys.length?months[prevKeys[0]]?.salary||0:0);
       const expenses=entries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
       const savings=entries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
+      const family=entries.filter(e=>e.kind==='family').reduce((s,e)=>s+e.amount,0);
       const income=entries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
-      return {salary,expenses,savings,income,goal:m.savingsGoal||0};
-    }catch{return {salary:0,expenses:0,savings:0,income:0,goal:0}}
+      return {salary,expenses,savings,family,income,goal:m.savingsGoal||0};
+    }catch{return {salary:0,expenses:0,savings:0,family:0,income:0,goal:0}}
   },[month.monthKey,walletVersion]);
 
   const todos=useMemo(()=>{
@@ -1226,7 +1238,15 @@ function HomeDashboard({
     }catch{return []}
   },[dueTodoCount]);
 
-  const walletBalance=wallet.salary+wallet.income-wallet.expenses-wallet.savings;
+  const busFareTotal=useMemo(()=>month.rows.filter(r=>r.columnId!=='others').reduce((s,r)=>s+r.amount,0),[month.rows]);
+  const totalMonthlySpend=total+wallet.expenses+wallet.family;
+  const walletBalance=wallet.salary+wallet.income-wallet.expenses-wallet.savings-wallet.family;
+
+  const animMonthlySpend=useAnimatedNumber(totalMonthlySpend,220,0);
+  const animBusFare=useAnimatedNumber(busFareTotal,220,0);
+  const animDailyTotal=useAnimatedNumber(total,220,0);
+  const animSaved=useAnimatedNumber(wallet.savings,220,0);
+  const animAvailableCash=useAnimatedNumber(walletBalance,220,0);
 
   const [dailyQuote,setDailyQuote]=useState<DailyQuote>(()=>ensureInitialDailyQuote());
   const quoteTheme=useMemo(()=>getDailyQuoteTheme(dailyQuote.date),[dailyQuote.date]);
@@ -1322,33 +1342,33 @@ function HomeDashboard({
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total spend</span>
-            <strong className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(total)}</strong>
+            <span className="text-[11px] font-medium text-sky-200/90">{formatMonthLabel(month.monthKey)} · Total monthly spend</span>
+            <strong className="text-[24px] font-extrabold leading-tight tracking-tight tabular-nums text-white drop-shadow-sm">{formatINR(Math.round(animMonthlySpend))}</strong>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-0.5">
             <div>
-              <span className="block text-[10px] font-medium text-sky-200/80">Today</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(todayTotal)}</b>
+              <span className="block text-[10px] font-medium text-sky-200/80">Bus fare (mo)</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-white">{formatINR(Math.round(animBusFare))}</b>
             </div>
             <div>
-              <span className="block text-[10px] font-medium text-sky-200/80">Wallet Bal</span>
-              <b className={`text-xs sm:text-sm font-bold tabular-nums ${walletBalance<0?'text-rose-300':'text-sky-200'}`}>{formatINR(walletBalance)}</b>
+              <span className="block text-[10px] font-medium text-sky-200/80">Daily expenses</span>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-sky-100">{formatINR(Math.round(animDailyTotal))}</b>
             </div>
             <div>
               <span className="block text-[10px] font-medium text-sky-200/80">Saved</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(wallet.savings)}</b>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-emerald-300">{formatINR(Math.round(animSaved))}</b>
             </div>
           </div>
 
           <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-            <span className={`inline-flex items-center gap-1.5 ${left<0?'text-rose-300':'text-emerald-200'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${left<0?'bg-rose-400 shadow-[0_0_8px_#fb7185]':'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'}`}/>
-              {left<0?`Over budget ${formatINR(Math.abs(left))}`:`Budget left ${formatINR(left)}`}
+            <span className={`inline-flex items-center gap-1.5 min-w-0 truncate ${walletBalance<0?'text-rose-300':'text-emerald-200'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${walletBalance<0?'bg-rose-400 shadow-[0_0_8px_#fb7185]':'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'}`}/>
+              <span className="truncate">Available cash {formatINR(Math.round(animAvailableCash))}</span>
             </span>
-            <button onClick={onQuickAdd} className="inline-flex items-center gap-1 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
+            <button onClick={onQuickAdd} className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold text-white active:scale-95 transition">
               <Plus size={12}/> Quick log
             </button>
           </div>
@@ -1492,9 +1512,10 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
  const walletIncome=walletEntries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
  const walletExpenses=walletEntries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
  const walletSavings=walletEntries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
- const walletNet=walletSalary+walletIncome-walletExpenses-walletSavings;
+ const walletFamily=walletEntries.filter(e=>e.kind==='family').reduce((s,e)=>s+e.amount,0);
+ const walletNet=walletSalary+walletIncome-walletExpenses-walletSavings-walletFamily;
 
- return <div className="space-y-3">
+ return <div className="w-full min-w-0 space-y-3">
   <div className="flex items-center justify-between">
    <h2 className="glass-pill text-xs font-bold">Month History</h2>
    <button onClick={onExportCSV} className="inline-flex items-center gap-1 rounded-xl border border-blue-200/75 dark:border-blue-400/20 bg-white/85 dark:bg-[#070c18]/80 backdrop-blur-md px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 shadow-sm transition"><Download size={13}/>CSV</button>
@@ -1536,7 +1557,7 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
   {/* Daily Expenses Section */}
   {(category==='all'||category==='expenses')&&(
    <section key={`hist-exp-${month.monthKey}`} className="animate-tab-in panel !p-0 overflow-hidden">
-    <div className="flex items-center justify-between px-3 py-2 border-b border-blue-100/80 dark:border-white/10 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-blue-100/80 dark:border-white/10 text-xs">
      <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
       <Receipt size={13} className="text-sky-600 dark:text-sky-400"/>
       Daily Expenses · {formatMonthLabel(month.monthKey)}
@@ -1624,7 +1645,7 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
       Wallet Records · {formatMonthLabel(month.monthKey)}
      </span>
      <span className="text-[11px] text-slate-600 dark:text-slate-300">
-      Out <b className="text-rose-600 dark:text-rose-400">{formatINR(walletExpenses)}</b> · Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(walletSavings)}</b> · Net <b className={walletNet<0?'text-rose-600 dark:text-red-400':'text-slate-900 dark:text-white'}>{formatINR(walletNet)}</b>
+      Out <b className="text-rose-600 dark:text-rose-400">{formatINR(walletExpenses)}</b> · Fam <b className="text-amber-600 dark:text-amber-400">{formatINR(walletFamily)}</b> · Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(walletSavings)}</b> · Net <b className={walletNet<0?'text-rose-600 dark:text-red-400':'text-slate-900 dark:text-white'}>{formatINR(walletNet)}</b>
      </span>
     </div>
     {walletDayRows.length===0?<p className="p-6 text-center text-xs text-slate-600 dark:text-slate-300">No wallet records for {formatMonthLabel(month.monthKey)}.</p>:<div className="overflow-x-auto">
@@ -1641,7 +1662,7 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
         const dObj=new Date(`${date}T00:00:00`);
         const dayLabel=`${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5,7))-1].slice(0,3)}`;
         const weekday=dObj.toLocaleDateString('en-IN',{weekday:'short'});
-        const dayDelta=entries.reduce((s,e)=>s+(e.kind==='income'?e.amount:e.kind==='transfer'?0:-e.amount),0);
+        const dayDelta=entries.reduce((s,e)=>s+(e.kind==='income'?e.amount:-e.amount),0);
         const notes=[...new Set(entries.map(e=>e.note?.trim()).filter(Boolean))];
         const isOpen=expandedWalletDate===date;
         return <>
@@ -1654,9 +1675,8 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
            <div className="flex flex-wrap gap-1">
             {entries.map(e=>{
              const badgeColor=e.kind==='expense'?'bg-rose-50/90 dark:bg-rose-500/15 border-rose-200/70 dark:border-rose-400/20 text-rose-700 dark:text-rose-300':e.kind==='saving'?'bg-emerald-50/90 dark:bg-emerald-500/15 border-emerald-200/70 dark:border-emerald-400/20 text-emerald-700 dark:text-emerald-300':e.kind==='income'?'bg-blue-50/90 dark:bg-sky-500/15 border-blue-200/70 dark:border-sky-400/20 text-blue-700 dark:text-sky-300':'bg-amber-50/90 dark:bg-amber-500/15 border-amber-200/70 dark:border-amber-400/20 text-amber-700 dark:text-amber-300';
-             const label=e.kind==='transfer'?`${e.account}→${e.toAccount}`:e.category;
              return <span key={e.id} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ${badgeColor}`}>
-              <span>{label}</span>
+              <span>{e.category}</span>
               <b>{formatINR(e.amount)}</b>
              </span>;
             })}
@@ -1671,15 +1691,15 @@ function ExpenseHistory({store,month,onSelectMonth,onDeleteMonth,onEditRow,onDel
           <td colSpan={3} className="px-2.5 py-1.5">
            <div className="space-y-1.5">
             {entries.map(e=>{
-             const sign=e.kind==='expense'?'-':e.kind==='income'?'+':'';
+             const sign=e.kind==='expense'||e.kind==='family'?'-':e.kind==='income'?'+':'';
              const amtColor=e.kind==='expense'?'text-rose-600 dark:text-rose-400':e.kind==='saving'?'text-emerald-600 dark:text-emerald-400':e.kind==='income'?'text-blue-600 dark:text-sky-400':'text-amber-600 dark:text-amber-400';
              return <div key={e.id} className="flex items-start justify-between gap-2 text-[11px] py-0.5">
               <div className="min-w-0 flex-1">
                <span className="block font-medium text-slate-800 dark:text-slate-100">
-                {e.kind==='transfer'?`${e.account} → ${e.toAccount}`:e.category}{' '}
-                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">· {e.kind!=='transfer'?e.account||'Bank / UPI':'Transfer'}</span>
+                {e.category}{' '}
+                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">· {e.account||'Bank / UPI'}</span>
                </span>
-               {e.note&&<span className="block text-[10.5px] font-medium text-indigo-700 dark:text-sky-300 break-words">{e.kind==='expense'?'Reason: ':'Note: '}{e.note}</span>}
+               {e.note&&<span className="block text-[10.5px] font-medium text-indigo-700 dark:text-sky-300 break-words">{e.kind==='expense'||e.kind==='family'?'Reason: ':'Note: '}{e.note}</span>}
               </div>
               <b className={`tabular-nums shrink-0 ${amtColor}`}>{sign}{formatINR(e.amount)}</b>
              </div>;
@@ -1745,17 +1765,19 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
 
  const wIncome=wallet.salary+wallet.entries.filter(e=>e.kind==='income').reduce((s,e)=>s+e.amount,0);
  const wExpense=wallet.entries.filter(e=>e.kind==='expense').reduce((s,e)=>s+e.amount,0);
+ const wFamily=wallet.entries.filter(e=>e.kind==='family').reduce((s,e)=>s+e.amount,0);
  const wSaving=wallet.entries.filter(e=>e.kind==='saving').reduce((s,e)=>s+e.amount,0);
- const wBalance=wIncome-wExpense-wSaving;
+ const wBalance=wIncome-wExpense-wFamily-wSaving;
  const wExpPct=wIncome>0?Math.min(100,(wExpense/wIncome)*100):0;
- const wSavPct=wIncome>0?Math.min(100-wExpPct,(wSaving/wIncome)*100):0;
+ const wFamPct=wIncome>0?Math.min(100-wExpPct,(wFamily/wIncome)*100):0;
+ const wSavPct=wIncome>0?Math.min(100-wExpPct-wFamPct,(wSaving/wIncome)*100):0;
  const wSaveRate=wIncome>0?Math.round((wSaving/wIncome)*100):0;
  const wDailyMap=new Map<string,number>();
- for(const e of wallet.entries)if(e.kind==='expense'||e.kind==='saving')wDailyMap.set(e.date,(wDailyMap.get(e.date)||0)+e.amount);
+ for(const e of wallet.entries)if(e.kind==='expense'||e.kind==='saving'||e.kind==='family')wDailyMap.set(e.date,(wDailyMap.get(e.date)||0)+e.amount);
  const wDaily=[...wDailyMap.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-30);
  const wMaxDay=Math.max(...wDaily.map(v=>v[1]),1);
  const wPeak=wDaily.reduce<[string,number]|null>((b,c)=>!b||c[1]>b[1]?c:b,null);
- const wActiveRows=selectedWalletDay?wallet.entries.filter(e=>e.date===selectedWalletDay&&(e.kind==='expense'||e.kind==='saving')):wallet.entries.filter(e=>e.kind==='expense'||e.kind==='saving');
+ const wActiveRows=selectedWalletDay?wallet.entries.filter(e=>e.date===selectedWalletDay&&(e.kind==='expense'||e.kind==='saving'||e.kind==='family')):wallet.entries.filter(e=>e.kind==='expense'||e.kind==='saving'||e.kind==='family');
  const wCatMap=new Map<string,{kind:string;total:number}>();
  for(const e of wActiveRows){const k=`${e.kind}:${e.category}`;const cur=wCatMap.get(k)||{kind:e.kind,total:0};cur.total+=e.amount;wCatMap.set(k,cur)}
  const wCats=[...wCatMap.entries()].map(([k,v])=>({cat:k.split(':').slice(1).join(':'),kind:v.kind,total:v.total})).sort((a,b)=>b.total-a.total);
@@ -1764,7 +1786,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
  for(const e of wActiveRows){const acc=e.account||'Bank / UPI';wAccMap.set(acc,(wAccMap.get(acc)||0)+e.amount)}
  const wAccs=[...wAccMap.entries()].sort((a,b)=>b[1]-a[1]);
 
- return <div className="space-y-3" onClick={()=>{if(selectedDay)setSelectedDay(null);if(selectedWalletDay)setSelectedWalletDay(null)}}>
+ return <div className="w-full min-w-0 space-y-3" onClick={()=>{if(selectedDay)setSelectedDay(null);if(selectedWalletDay)setSelectedWalletDay(null)}}>
   {/* Mode Switcher */}
   <div className="panel !p-1 grid grid-cols-3 gap-1" onClick={e=>e.stopPropagation()}>
    {([['expenses','Daily Expenses'],['wallet','Wallet & Savings'],['both','Both']] as const).map(([id,label])=>(
@@ -1811,7 +1833,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
      {activeEntry&&<div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 pt-1 border-t border-blue-100/80 dark:border-white/10"><span>Selected: <b className="text-slate-900 dark:text-white">{fmtDay(activeEntry[0])}</b></span><b className="text-slate-900 dark:text-white">{formatINR(activeEntry[1])}</b></div>}
     </>}
    </section>
-   <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm text-slate-900 dark:text-white">30-day spending</b>{activeEntry&&<span className="text-xs text-slate-600 dark:text-slate-300">{fmtDay(activeEntry[0])}: <b className="text-slate-900 dark:text-white">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-slate-600 dark:text-slate-300">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">{entries.map(([date,value],idx)=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-blue-600 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-blue-700 to-sky-400':ratio>=0.3?'bg-gradient-to-t from-sky-600 to-cyan-400':'bg-gradient-to-t from-sky-400 to-blue-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition"><div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div><span className="text-[9px] font-medium text-slate-600 dark:text-slate-300 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
+   <section className="panel"><div className="flex items-center justify-between gap-2"><b className="text-sm text-slate-900 dark:text-white">30-day spending</b>{activeEntry&&<span className="text-xs text-slate-600 dark:text-slate-300">{fmtDay(activeEntry[0])}: <b className="text-slate-900 dark:text-white">{formatINR(activeEntry[1])}</b></span>}</div>{entries.length===0?<p className="py-8 text-center text-xs text-slate-600 dark:text-slate-300">No spending data for this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3 overflow-x-auto pb-1">{entries.map(([date,value],idx)=>{const h=Math.max(12,Math.round((value/max)*100));const isSelected=activeEntry?.[0]===date;const isPeak=peakEntry?.[0]===date;const ratio=value/max;const barColor=isPeak?'bg-gradient-to-t from-rose-500 to-amber-400':isSelected?'bg-gradient-to-t from-blue-600 to-sky-400':ratio>=0.65?'bg-gradient-to-t from-blue-700 to-sky-400':ratio>=0.3?'bg-gradient-to-t from-sky-600 to-cyan-400':'bg-gradient-to-t from-sky-400 to-blue-300';return <button key={date} type="button" onClick={e=>{e.stopPropagation();setSelectedDay(selectedDay===date?null:date)}} title={`${date}: ${formatINR(value)}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-[10px] hover:opacity-90 active:scale-95 transition"><div className="w-full flex-1 flex items-end"><div className={`animate-bar-up w-full rounded-t transition-all ${barColor}`} style={{height:`${h}%`,animationDelay:`${Math.min(idx*18,240)}ms`}}/></div><span className="text-[9px] font-medium text-slate-600 dark:text-slate-300 leading-none">{Number(date.slice(8))}</span></button>})}</div>}</section>
    <section key={selectedDay||'month'} className="animate-item-in panel"><div className="flex items-center justify-between gap-2"><b className="text-sm text-slate-900 dark:text-white">{selectedDay?`${fmtDay(selectedDay)} expenses`:'Route breakdown (Month)'}</b><div className="flex items-center gap-2"><span className="text-xs font-semibold text-blue-600 dark:text-sky-400">{formatINR(selectedTotal)}</span>{selectedDay&&<button type="button" onClick={e=>{e.stopPropagation();setSelectedDay(null)}} className="text-[11px] font-semibold text-blue-600 dark:text-sky-400 hover:underline">Show all</button>}</div></div>{selectedNotes.length>0&&<p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{selectedNotes.join(' · ')}</p>}<div className="mt-2 space-y-2">{sums.map(({c,value},idx)=>{const pct=value/maxSum*100;return <div key={c.id}><div className="flex justify-between text-xs mb-1"><span className="text-slate-800 dark:text-slate-100 font-medium">{c.shortLabel||c.label}</span><b className="text-slate-900 dark:text-white">{formatINR(value)}</b></div><div className="h-1.5 bg-blue-100/80 dark:bg-slate-800 rounded-full overflow-hidden"><div className="animate-bar-right h-full bg-gradient-to-r from-blue-600 to-sky-400 rounded-full" style={{width:`${pct}%`,animationDelay:`${idx*35}ms`}}/></div></div>})}{!sums.length&&<p className="text-xs text-slate-600 dark:text-slate-300">No route data</p>}</div></section>
   </div>}
 
@@ -1828,10 +1850,12 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
     </div>
     <div className="h-2.5 bg-blue-100/80 dark:bg-slate-800 rounded-full flex overflow-hidden">
      <div className="progress-shimmer h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-500" style={{width:`${wExpPct}%`}}/>
+     <div className="progress-shimmer h-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500" style={{width:`${wFamPct}%`}}/>
      <div className="progress-shimmer h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style={{width:`${wSavPct}%`}}/>
     </div>
-    <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600 dark:text-slate-300">
      <span>Expenses <b className="text-rose-600 dark:text-red-400">{formatINR(wExpense)} ({Math.round(wExpPct)}%)</b></span>
+     <span>Family <b className="text-amber-600 dark:text-amber-400">{formatINR(wFamily)} ({Math.round(wFamPct)}%)</b></span>
      <span>Saved <b className="text-emerald-600 dark:text-emerald-400">{formatINR(wSaving)} ({wSaveRate}%)</b></span>
     </div>
    </section>
@@ -1841,7 +1865,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
      <b className="text-sm text-slate-900 dark:text-white">Wallet Daily Outflow</b>
      {wPeak&&<span className="rounded-full bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/60 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Peak: {fmtDay(wPeak[0])} · {formatINR(wPeak[1])}</span>}
     </div>
-    {wDaily.length===0?<p className="py-8 text-center text-xs text-slate-600 dark:text-slate-300">No wallet outflow recorded this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3">
+    {wDaily.length===0?<p className="py-8 text-center text-xs text-slate-600 dark:text-slate-300">No wallet outflow recorded this month</p>:<div className="h-[136px] flex items-end gap-1.5 mt-3 overflow-x-auto pb-1">
      {wDaily.map(([date,value],idx)=>{
       const h=Math.max(12,Math.round((value/wMaxDay)*100));
       const isSel=selectedWalletDay===date;
@@ -1863,7 +1887,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
     <div className="mt-2 space-y-2">
      {wCats.map((c,idx)=><div key={`${c.kind}-${c.cat}`}>
       <div className="flex justify-between text-xs mb-1"><span className="text-slate-800 dark:text-slate-100 font-medium">{c.cat} <span className="text-[10px] text-slate-600 dark:text-slate-300">({c.kind})</span></span><b className="text-slate-900 dark:text-white">{formatINR(c.total)}</b></div>
-      <div className="h-1.5 bg-blue-100/80 dark:bg-slate-800 rounded-full overflow-hidden"><div className={`animate-bar-right h-full rounded-full ${c.kind==='saving'?'bg-gradient-to-r from-emerald-500 to-teal-400':'bg-gradient-to-r from-rose-500 to-amber-400'}`} style={{width:`${(c.total/wCatMax)*100}%`,animationDelay:`${idx*35}ms`}}/></div>
+      <div className="h-1.5 bg-blue-100/80 dark:bg-slate-800 rounded-full overflow-hidden"><div className={`animate-bar-right h-full rounded-full ${c.kind==='saving'?'bg-gradient-to-r from-emerald-500 to-teal-400':c.kind==='family'?'bg-gradient-to-r from-amber-500 to-orange-400':'bg-gradient-to-r from-rose-500 to-amber-400'}`} style={{width:`${(c.total/wCatMax)*100}%`,animationDelay:`${idx*35}ms`}}/></div>
      </div>)}
      {!wCats.length&&<p className="text-xs text-slate-600 dark:text-slate-300">No wallet category data</p>}
     </div>

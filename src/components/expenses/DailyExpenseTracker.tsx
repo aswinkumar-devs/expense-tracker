@@ -256,7 +256,7 @@ export function DailyExpenseTracker({
   const unitLabel = isDateGrouped ? 'days' : 'entries';
 
   return (
-    <div className="space-y-3">
+    <div className="w-full min-w-0 space-y-3">
       {/* 1. Calendar-Matched Cool Blue Glassy Hero Card */}
       <section
         key={flashKey}

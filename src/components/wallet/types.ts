@@ -1,6 +1,6 @@
 import { MONTH_NAMES } from '../../lib/utils';
 
-export type EntryKind = 'expense' | 'saving' | 'income' | 'transfer';
+export type EntryKind = 'expense' | 'saving' | 'income' | 'family';
 
 export type SalaryEntry = {
   id: string;
@@ -14,7 +14,7 @@ export type SalaryEntry = {
   recurring?: boolean;
 };
 
-export type CategoryMap = Record<'expense' | 'saving' | 'income', string[]>;
+export type CategoryMap = Record<EntryKind, string[]>;
 
 export type SalaryMonthData = {
   salary: number;
@@ -37,6 +37,7 @@ export const DEFAULT_CATEGORIES: CategoryMap = {
   expense: ['Rent', 'Food', 'Bills', 'Groceries', 'Shopping', 'EMI', 'Medical', 'Other'],
   saving: ['Bank Savings', 'SIP / Mutual Fund', 'RD / FD', 'Emergency Fund', 'Gold', 'Other'],
   income: ['Bonus', 'Freelance', 'Cashback', 'Other'],
+  family: ['Parents', 'Home Expenses', 'Siblings', 'Education', 'Medical', 'Gift', 'Other'],
 };
 
 export const DEFAULT_ACCOUNTS = ['Bank / UPI', 'Cash', 'Card'];
@@ -76,13 +77,13 @@ export const KIND_META: Record<
     dotClass: 'bg-blue-600 dark:bg-sky-400',
     badgeClass: 'bg-blue-50 text-blue-700 dark:bg-sky-500/15 dark:text-sky-300',
   },
-  transfer: {
-    label: 'Transfer',
-    plural: 'Transfers',
-    sign: '',
+  family: {
+    label: 'Family Contribution',
+    plural: 'Family',
+    sign: '-',
     textClass: 'text-amber-600 dark:text-amber-400',
     dotClass: 'bg-amber-500',
-    badgeClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+    badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   },
 };
 
@@ -103,6 +104,7 @@ export function loadSalaryStore(): SalaryStoreV2 {
         expense: parsed.categories?.expense?.length ? parsed.categories.expense : DEFAULT_CATEGORIES.expense,
         saving: parsed.categories?.saving?.length ? parsed.categories.saving : DEFAULT_CATEGORIES.saving,
         income: parsed.categories?.income?.length ? parsed.categories.income : DEFAULT_CATEGORIES.income,
+        family: parsed.categories?.family?.length ? parsed.categories.family : DEFAULT_CATEGORIES.family,
       },
       accounts: parsed.accounts?.length ? parsed.accounts : DEFAULT_ACCOUNTS,
       months: parsed.months || {},
