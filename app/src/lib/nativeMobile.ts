@@ -17,6 +17,7 @@ export type LaunchLockState = {
   lockEnabled: boolean;
   unlocked: boolean;
   promptActive: boolean;
+  recentlyUnlocked?: boolean;
 };
 
 export type LockStateEvent = {
@@ -45,6 +46,7 @@ const MobileLock = registerPlugin<MobileLockPluginInterface>('MobileLock');
 
 export const NOTIF_CHANNEL_ID = 'expense_alerts';
 export const DAILY_CHECKIN_NOTIF_ID = 300001;
+export const MAX_DAILY_CHECKIN_SLOTS = 20;
 const TODO_NOTIF_BASE_ID = 400000;
 const LS_NOTIF_ASKED = 'bet-notif-asked-v1';
 
@@ -102,7 +104,11 @@ export function subscribeAppBackgroundLock(onShouldLock: () => void, delayMs = 2
       const elapsed = Date.now() - backgroundAt;
       backgroundAt = 0;
       if (elapsed >= delayMs && Date.now() >= suppressAutoLockUntil) {
-        onShouldLock();
+        void getLaunchLockState().then((st) => {
+          if (st.promptActive || st.recentlyUnlocked) return;
+          if (Date.now() < suppressAutoLockUntil) return;
+          onShouldLock();
+        });
       }
     }
   });
@@ -448,45 +454,72 @@ export async function syncScheduledTodoNotifications(
   }
 }
 
-export async function scheduleDailyCheckInNotification(
+export function normalizeDailyTimesList(times: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const t of times) {
+    if (!/^\d{1,2}:\d{2}$/.test((t || '').trim())) continue;
+    const { normalized } = parseDailyTime(t);
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+      if (out.length >= MAX_DAILY_CHECKIN_SLOTS) break;
+    }
+  }
+  return out.length > 0 ? out : ['20:30'];
+}
+
+export async function scheduleDailyCheckInNotifications(
   enabled: boolean,
-  timeHHMM = '20:30'
+  times: string[]
 ): Promise<boolean> {
   if (!isNativeMobile()) return false;
   try {
     await initNotificationChannel();
-    await LocalNotifications.cancel({ notifications: [{ id: DAILY_CHECKIN_NOTIF_ID }] });
+    const cancelList = Array.from({ length: MAX_DAILY_CHECKIN_SLOTS }, (_, idx) => ({
+      id: DAILY_CHECKIN_NOTIF_ID + idx,
+    }));
+    await LocalNotifications.cancel({ notifications: cancelList });
     if (!enabled) return true;
     const { display } = await LocalNotifications.checkPermissions();
     if (display !== 'granted') return false;
-    const { hour, minute, label12h } = parseDailyTime(timeHHMM);
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: DAILY_CHECKIN_NOTIF_ID,
-          title: 'Daily Expense Check-In 💳',
-          body: "Log today's bus fares and wallet expenses to stay on budget.",
-          largeBody:
-            "Take 10 seconds to record today's trips, food, or savings in Expense Tracker.",
-          summaryText: `Daily Check-In · ${label12h}`,
-          channelId: NOTIF_CHANNEL_ID,
-          smallIcon: 'ic_stat_expense',
-          largeIcon: 'ic_notif_logo',
-          iconColor: '#2563EB',
-          actionTypeId: 'EXPENSE_ALERT',
-          autoCancel: true,
-          schedule: {
-            on: { hour, minute },
-            repeats: true,
-            allowWhileIdle: true,
-          },
+
+    const cleanTimes = normalizeDailyTimesList(times);
+    const notifications: LocalNotificationSchema[] = cleanTimes.map((rawTime, idx) => {
+      const { hour, minute, label12h } = parseDailyTime(rawTime);
+      return {
+        id: DAILY_CHECKIN_NOTIF_ID + idx,
+        title: 'Daily Expense Check-In 💳',
+        body: "Log today's bus fares and wallet expenses to stay on budget.",
+        largeBody:
+          "Take 10 seconds to record today's trips, food, or savings in Expense Tracker.",
+        summaryText: `Daily Check-In · ${label12h}`,
+        channelId: NOTIF_CHANNEL_ID,
+        smallIcon: 'ic_stat_expense',
+        largeIcon: 'ic_notif_logo',
+        iconColor: '#2563EB',
+        actionTypeId: 'EXPENSE_ALERT',
+        autoCancel: true,
+        schedule: {
+          on: { hour, minute },
+          repeats: true,
+          allowWhileIdle: true,
         },
-      ],
+      };
     });
+
+    await LocalNotifications.schedule({ notifications });
     return true;
   } catch {
     return false;
   }
+}
+
+export async function scheduleDailyCheckInNotification(
+  enabled: boolean,
+  timeHHMM = '20:30'
+): Promise<boolean> {
+  return scheduleDailyCheckInNotifications(enabled, [timeHHMM]);
 }
 
 export async function nativeExportOrDownload(

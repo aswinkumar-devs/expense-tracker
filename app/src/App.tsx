@@ -8,6 +8,7 @@ import {
   type AppNotifPermission,
   type ExactAlarmStatus,
   type MobileLockSupport,
+  MAX_DAILY_CHECKIN_SLOTS,
   authenticateWithMobileLock,
   checkExactAlarmSetting,
   checkMobileLockSupport,
@@ -17,10 +18,11 @@ import {
   getLaunchLockState,
   initNotificationChannel,
   isNativeMobile,
+  normalizeDailyTimesList,
   openExactAlarmSettings,
   parseDailyTime,
   requestAppNotifPermission,
-  scheduleDailyCheckInNotification,
+  scheduleDailyCheckInNotifications,
   subscribeAndroidBackButton,
   subscribeAppBackgroundLock,
   subscribeMobileLockState,
@@ -190,7 +192,7 @@ function Tracker(){
   const [notifPerm,setNotifPerm]=useState<AppNotifPermission>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission);
   const [exactAlarm,setExactAlarm]=useState<ExactAlarmStatus>('unsupported');
   const [dailyCheckIn,setDailyCheckIn]=useState(()=>localStorage.getItem('bet-daily-checkin')==='1');
-  const [dailyCheckInTime,setDailyCheckInTime]=useState(()=>parseDailyTime(localStorage.getItem('bet-daily-checkin-time')||'20:30').normalized);
+  const [dailyCheckInTimes,setDailyCheckInTimes]=useState<string[]>(loadDailyCheckInTimes);
   const [splash,setSplash]=useState<'show'|'zoom'|'done'>('done');
   const [splashRun,setSplashRun]=useState(0);
   const [homeRefreshKey,setHomeRefreshKey]=useState(0);
@@ -536,25 +538,66 @@ function Tracker(){
     }
     localStorage.setItem('bet-daily-checkin',next?'1':'0');
     setDailyCheckIn(next);
-    const parsed=parseDailyTime(dailyCheckInTime);
     if(isNativeMobile()){
-      await scheduleDailyCheckInNotification(next,parsed.normalized);
+      await scheduleDailyCheckInNotifications(next,dailyCheckInTimes);
     }
-    notify(next?`Daily ${parsed.label12h} check-in alert enabled`:'Daily check-in alert turned off','info');
+    const labels=dailyCheckInTimes.map(t=>parseDailyTime(t).label12h).join(', ');
+    notify(next?`Daily check-in active (${labels})`:'Daily check-in alerts turned off','info');
   }
 
-  async function updateDailyCheckInTime(nextRaw:string){
-    const parsed=parseDailyTime(nextRaw);
-    setDailyCheckInTime(parsed.normalized);
-    localStorage.setItem('bet-daily-checkin-time',parsed.normalized);
-    if(dailyCheckIn){
-      if(isNativeMobile()){
-        await scheduleDailyCheckInNotification(true,parsed.normalized);
-      }
-      notify(`Daily reminder updated to ${parsed.label12h} ✨`);
-    }else{
-      notify(`Check-in time set to ${parsed.label12h} (turn toggle on to activate)`,'info');
+  async function saveDailyCheckInTimes(nextTimesRaw:string[],toastText?:string){
+    const cleaned=normalizeDailyTimesList(nextTimesRaw);
+    setDailyCheckInTimes(cleaned);
+    localStorage.setItem('bet-daily-checkin-times',JSON.stringify(cleaned));
+    localStorage.setItem('bet-daily-checkin-time',cleaned[0]);
+    if(dailyCheckIn&&isNativeMobile()){
+      await scheduleDailyCheckInNotifications(true,cleaned);
     }
+    if(toastText)notify(toastText,dailyCheckIn?'success':'info');
+  }
+
+  async function updateDailyCheckInSlot(idx:number,nextRaw:string){
+    if(!/^\d{1,2}:\d{2}$/.test((nextRaw||'').trim()))return;
+    const parsed=parseDailyTime(nextRaw);
+    const next=[...dailyCheckInTimes];
+    next[idx]=parsed.normalized;
+    await saveDailyCheckInTimes(
+      next,
+      dailyCheckIn
+        ?`Reminder ${idx+1} updated to ${parsed.label12h} ✨`
+        :`Reminder time set to ${parsed.label12h}`
+    );
+  }
+
+  async function addDailyCheckInSlot(){
+    if(dailyCheckInTimes.length>=MAX_DAILY_CHECKIN_SLOTS){
+      notify(`Maximum ${MAX_DAILY_CHECKIN_SLOTS} daily reminders reached`,'info');
+      return;
+    }
+    const suggestions=['09:00','13:00','18:00','20:30','21:30','22:00','08:00','15:00'];
+    let chosen=suggestions.find(t=>!dailyCheckInTimes.includes(t));
+    if(!chosen){
+      const last=parseDailyTime(dailyCheckInTimes[dailyCheckInTimes.length-1]||'20:30');
+      for(let step=1;step<=23;step++){
+        const candidate=`${String((last.hour+step)%24).padStart(2,'0')}:${String(last.minute).padStart(2,'0')}`;
+        if(!dailyCheckInTimes.includes(candidate)){
+          chosen=candidate;
+          break;
+        }
+      }
+    }
+    const next=[...dailyCheckInTimes,chosen||'09:00'];
+    const parsed=parseDailyTime(chosen||'09:00');
+    await saveDailyCheckInTimes(next,`Added daily reminder at ${parsed.label12h} — tap time to edit`);
+  }
+
+  async function removeDailyCheckInSlot(idx:number){
+    if(dailyCheckInTimes.length<=1){
+      notify('Keep at least 1 reminder time','info');
+      return;
+    }
+    const next=dailyCheckInTimes.filter((_,i)=>i!==idx);
+    await saveDailyCheckInTimes(next,'Reminder time removed');
   }
 
   async function handleEnableExactAlarms(){
@@ -563,7 +606,7 @@ function Tracker(){
     if(status==='granted'){
       notify('Exact alarm timing enabled · zero delay ✨');
       if(dailyCheckIn&&isNativeMobile()){
-        await scheduleDailyCheckInNotification(true,dailyCheckInTime);
+        await scheduleDailyCheckInNotifications(true,dailyCheckInTimes);
       }
     }
   }
@@ -1287,33 +1330,70 @@ function Tracker(){
         <div className="pt-2 border-t border-blue-100/80 dark:border-white/10 space-y-2 text-[11px]">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="block text-slate-700 dark:text-slate-200 font-medium">Daily check-in ({parseDailyTime(dailyCheckInTime).label12h})</span>
-              <span className="block text-[10px] text-slate-500 dark:text-slate-400">Tap time below to edit daily reminder</span>
+              <span className="block text-slate-700 dark:text-slate-200 font-medium">
+                Daily check-in alerts ({dailyCheckInTimes.length} {dailyCheckInTimes.length===1?'time':'times'})
+              </span>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                Set multiple custom times · tap any time to edit
+              </span>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={dailyCheckIn}
-              aria-label="Toggle daily check-in reminder"
+              aria-label="Toggle daily check-in reminders"
               onClick={()=>void toggleDailyCheckIn(!dailyCheckIn)}
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${dailyCheckIn?'bg-blue-600':'bg-slate-300 dark:bg-slate-700'}`}
             >
               <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${dailyCheckIn?'translate-x-4':'translate-x-0'}`}/>
             </button>
           </div>
-          <label className="flex items-center justify-between gap-2 rounded-xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] px-2.5 py-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              <Clock size={13} className="text-blue-600 dark:text-sky-400"/>
-              Scheduler time
-            </span>
-            <input
-              type="time"
-              aria-label="Daily check-in notification time"
-              value={dailyCheckInTime}
-              onChange={e=>void updateDailyCheckInTime(e.target.value)}
-              className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-0.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-400"
-            />
-          </label>
+          <div className="space-y-1.5">
+            {dailyCheckInTimes.map((slot,idx)=>{
+              const parsed=parseDailyTime(slot);
+              return (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] px-2.5 py-1.5"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Clock size={13} className="text-blue-600 dark:text-sky-400 shrink-0"/>
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+                      Alert {idx+1} · {parsed.label12h}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <input
+                      type="time"
+                      aria-label={`Daily check-in reminder time ${idx+1}`}
+                      value={parsed.normalized}
+                      onChange={e=>void updateDailyCheckInSlot(idx,e.target.value)}
+                      className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-0.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-400"
+                    />
+                    {dailyCheckInTimes.length>1&&(
+                      <button
+                        type="button"
+                        aria-label={`Remove reminder ${idx+1}`}
+                        onClick={()=>void removeDailyCheckInSlot(idx)}
+                        className="w-6 h-6 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 flex items-center justify-center active:scale-90 transition"
+                      >
+                        <X size={12}/>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {dailyCheckInTimes.length<MAX_DAILY_CHECKIN_SLOTS&&(
+              <button
+                type="button"
+                onClick={()=>void addDailyCheckInSlot()}
+                className="w-full py-1.5 rounded-xl border border-dashed border-blue-300 dark:border-sky-400/35 bg-blue-50/40 dark:bg-sky-500/10 text-[11px] font-bold text-blue-700 dark:text-sky-300 flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+              >
+                <Plus size={13}/> Add another reminder time
+              </button>
+            )}
+          </div>
           {isNativeMobile()&&exactAlarm!=='unsupported'&&(
             exactAlarm==='granted'?(
               <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -2336,5 +2416,19 @@ function shouldBackupNudge(){const last=localStorage.getItem(LS_LAST_BACKUP);if(
 function exportJSON(store:Store,_setStore:(u:(s:Store)=>Store)=>void,notify:(m:string,t?:'success'|'error'|'info')=>void){downloadFile(`expense-backup-${todayISO()}.json`,JSON.stringify(store,null,2),'application/json');localStorage.setItem(LS_LAST_BACKUP,String(Date.now()));notify('JSON backup exported')}
 function importJSON(setStore:(u:(s:Store)=>Store)=>void,notify:(m:string,t?:'success'|'error'|'info')=>void){const input=document.createElement('input');input.type='file';input.accept='application/json';input.onchange=()=>{const file=input.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(String(reader.result)) as Store;if(!parsed.months||typeof parsed.months!=='object'||!parsed.schema)throw new Error();const replace=confirm('Replace existing data? Cancel to merge.');setStore(s=>replace?parsed:mergeStores(s,parsed));notify('Backup imported')}catch{notify('Invalid JSON backup','error')}};reader.readAsText(file)};input.click()}
 function mergeStores(base:Store,incoming:Store):Store{const months={...base.months};for(const [key,m] of Object.entries(incoming.months)){const existing=months[key]?.rows||[];months[key]={...m,rows:[...existing,...m.rows.filter(r=>!existing.some(x=>x.id===r.id))]}}return {...base,months,schema:incoming.schema||base.schema}}
+
+function loadDailyCheckInTimes():string[]{
+  try{
+    const raw=localStorage.getItem('bet-daily-checkin-times');
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(Array.isArray(parsed)&&parsed.length>0){
+        return normalizeDailyTimesList(parsed.map(String));
+      }
+    }
+  }catch{/* ignore */}
+  const single=localStorage.getItem('bet-daily-checkin-time');
+  return [parseDailyTime(single||'20:30').normalized];
+}
 
 export default function App(){return <ToastProvider><Tracker/></ToastProvider>}

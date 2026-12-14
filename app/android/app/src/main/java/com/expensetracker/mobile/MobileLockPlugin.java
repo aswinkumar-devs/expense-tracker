@@ -6,8 +6,8 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.biometric.BiometricManager;
@@ -19,6 +19,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "MobileLock")
@@ -31,18 +32,43 @@ public class MobileLockPlugin extends Plugin {
     private static volatile boolean launchUnlocked = false;
     private static volatile boolean promptShowing = false;
     private static volatile boolean launchPromptTriggered = false;
+    private static volatile boolean autoRetryAttempted = false;
+    private static volatile long launchTriggerElapsedMs = 0L;
+    private static volatile long lastSuccessElapsedMs = 0L;
     private static volatile MobileLockPlugin activeInstance = null;
-
-    private static final int AUTH_ALL_ANDROID_R =
-        BiometricManager.Authenticators.BIOMETRIC_STRONG
-            | BiometricManager.Authenticators.BIOMETRIC_WEAK
-            | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private static volatile WeakReference<View> scrimRef = new WeakReference<>(null);
 
     public static void initLaunchState(boolean enabled) {
         launchLockRequired = enabled;
         launchUnlocked = !enabled;
         promptShowing = false;
         launchPromptTriggered = false;
+        autoRetryAttempted = false;
+        launchTriggerElapsedMs = 0L;
+        lastSuccessElapsedMs = 0L;
+    }
+
+    public static void attachScrimView(@Nullable View view) {
+        scrimRef = new WeakReference<>(view);
+        if (view != null && (!launchLockRequired || launchUnlocked)) {
+            view.setVisibility(View.GONE);
+        }
+    }
+
+    public static void detachScrimView(@Nullable View view) {
+        View cur = scrimRef.get();
+        if (cur == null || cur == view) {
+            scrimRef = new WeakReference<>(null);
+        }
+    }
+
+    private static void setScrimVisible(FragmentActivity activity, boolean visible) {
+        activity.runOnUiThread(() -> {
+            View scrim = scrimRef.get();
+            if (scrim != null) {
+                scrim.setVisibility(visible ? View.VISIBLE : View.GONE);
+            }
+        });
     }
 
     public static void triggerLaunchLockIfNeeded(FragmentActivity activity) {
@@ -50,12 +76,15 @@ public class MobileLockPlugin extends Plugin {
             return;
         }
         launchPromptTriggered = true;
+        autoRetryAttempted = false;
+        launchTriggerElapsedMs = SystemClock.elapsedRealtime();
         showPromptInternal(
             activity,
             "Unlock Expense Tracker",
-            "Use your fingerprint, face, or mobile screen lock",
-            "Verify identity to access your finances",
-            null
+            "Verify with your phone lock",
+            null,
+            null,
+            true
         );
     }
 
@@ -84,6 +113,21 @@ public class MobileLockPlugin extends Plugin {
         inst.notifyListeners("lockStateChanged", data, true);
     }
 
+    private static int resolveAuthenticators(Context ctx) {
+        BiometricManager bm = BiometricManager.from(ctx);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Prefer hardware fingerprint / strong biometric + PIN directly to avoid camera face-service warm-up delay
+            if (bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS) {
+                return BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+            }
+            if (bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS) {
+                return BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+            }
+            return BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        }
+        return 0;
+    }
+
     @PluginMethod
     public void setLockConfig(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
@@ -92,6 +136,8 @@ public class MobileLockPlugin extends Plugin {
         if (!enabled) {
             launchLockRequired = false;
             launchUnlocked = true;
+            FragmentActivity act = getActivity();
+            if (act != null) setScrimVisible(act, false);
         }
         call.resolve();
     }
@@ -100,10 +146,13 @@ public class MobileLockPlugin extends Plugin {
     public void getLaunchLockState(PluginCall call) {
         SharedPreferences prefs = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean enabled = prefs.getBoolean(KEY_LOCK_ENABLED, false);
+        long now = SystemClock.elapsedRealtime();
+        boolean recentlyUnlocked = lastSuccessElapsedMs > 0 && (now - lastSuccessElapsedMs) < 5000;
         JSObject ret = new JSObject();
         ret.put("lockEnabled", enabled);
-        ret.put("unlocked", !enabled || launchUnlocked);
+        ret.put("unlocked", !enabled || launchUnlocked || recentlyUnlocked);
         ret.put("promptActive", promptShowing);
+        ret.put("recentlyUnlocked", recentlyUnlocked);
         call.resolve(ret);
     }
 
@@ -120,7 +169,11 @@ public class MobileLockPlugin extends Plugin {
         boolean available;
         String mode;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            int combined = bm.canAuthenticate(AUTH_ALL_ANDROID_R);
+            int combined = bm.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            );
             available = combined == BiometricManager.BIOMETRIC_SUCCESS;
             mode = hasBiometric ? "biometric_and_device" : (hasDeviceLock ? "device_credential" : "none");
         } else {
@@ -150,56 +203,22 @@ public class MobileLockPlugin extends Plugin {
         }
 
         String title = call.getString("title", "Unlock Expense Tracker");
-        String subtitle = call.getString("subtitle", "Use your mobile fingerprint, face, or screen lock");
+        String subtitle = call.getString("subtitle", "Verify with your phone lock");
         String description = call.getString("description", "");
 
-        showPromptInternal(activity, title, subtitle, description, call);
-    }
-
-    private static void runWhenFocused(FragmentActivity activity, Runnable action) {
-        activity.runOnUiThread(() -> {
-            View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
-            if (decor == null || activity.hasWindowFocus()) {
-                action.run();
-                return;
-            }
-            Handler handler = new Handler(Looper.getMainLooper());
-            final boolean[] ran = { false };
-            Runnable once = () -> {
-                if (!ran[0]) {
-                    ran[0] = true;
-                    action.run();
-                }
-            };
-            ViewTreeObserver vto = decor.getViewTreeObserver();
-            if (vto.isAlive()) {
-                vto.addOnWindowFocusChangeListener(
-                    new ViewTreeObserver.OnWindowFocusChangeListener() {
-                        @Override
-                        public void onWindowFocusChanged(boolean hasFocus) {
-                            if (hasFocus) {
-                                if (decor.getViewTreeObserver().isAlive()) {
-                                    decor.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
-                                }
-                                once.run();
-                            }
-                        }
-                    }
-                );
-            }
-            handler.postDelayed(once, 350);
-        });
+        showPromptInternal(activity, title, subtitle, description, call, false);
     }
 
     private static void showPromptInternal(
         FragmentActivity activity,
         String title,
         String subtitle,
-        String description,
-        @Nullable PluginCall call
+        @Nullable String description,
+        @Nullable PluginCall call,
+        boolean isLaunchFlow
     ) {
         promptShowing = true;
-        runWhenFocused(activity, () -> {
+        activity.runOnUiThread(() -> {
             Executor executor = ContextCompat.getMainExecutor(activity);
             BiometricPrompt prompt = new BiometricPrompt(
                 activity,
@@ -211,6 +230,8 @@ public class MobileLockPlugin extends Plugin {
                         promptShowing = false;
                         launchUnlocked = true;
                         launchLockRequired = false;
+                        lastSuccessElapsedMs = SystemClock.elapsedRealtime();
+                        setScrimVisible(activity, false);
                         emitLockState(true, false, null);
                         if (call != null) {
                             JSObject ret = new JSObject();
@@ -223,6 +244,27 @@ public class MobileLockPlugin extends Plugin {
                     public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
                         super.onAuthenticationError(errorCode, errString);
                         promptShowing = false;
+
+                        long sinceLaunch = SystemClock.elapsedRealtime() - launchTriggerElapsedMs;
+                        boolean focusTransientCancel =
+                            isLaunchFlow
+                                && !autoRetryAttempted
+                                && (errorCode == BiometricPrompt.ERROR_CANCELED || errorCode == BiometricPrompt.ERROR_HW_UNAVAILABLE)
+                                && sinceLaunch < 900;
+
+                        if (focusTransientCancel && !activity.isFinishing() && !activity.isDestroyed()) {
+                            autoRetryAttempted = true;
+                            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                                if (!activity.isFinishing() && !activity.isDestroyed() && !launchUnlocked && !promptShowing) {
+                                    showPromptInternal(activity, title, subtitle, description, call, false);
+                                }
+                            }, 120);
+                            return;
+                        }
+
+                        // Remove native scrim when cancelled so JS fallback button screen can handle manual retry cleanly
+                        setScrimVisible(activity, false);
+
                         boolean cancelled =
                             errorCode == BiometricPrompt.ERROR_USER_CANCELED
                                 || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
@@ -242,14 +284,15 @@ public class MobileLockPlugin extends Plugin {
 
             BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setSubtitle(subtitle);
+                .setSubtitle(subtitle)
+                .setConfirmationRequired(false);
 
             if (description != null && !description.isEmpty()) {
                 builder.setDescription(description);
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                builder.setAllowedAuthenticators(AUTH_ALL_ANDROID_R);
+                builder.setAllowedAuthenticators(resolveAuthenticators(activity));
             } else {
                 builder.setDeviceCredentialAllowed(true);
             }
@@ -258,6 +301,7 @@ public class MobileLockPlugin extends Plugin {
                 prompt.authenticate(builder.build());
             } catch (Exception ex) {
                 promptShowing = false;
+                setScrimVisible(activity, false);
                 String msg = ex.getMessage() != null ? ex.getMessage() : "Authentication failed";
                 emitLockState(false, false, msg);
                 if (call != null) {

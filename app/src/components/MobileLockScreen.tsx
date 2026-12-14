@@ -13,7 +13,8 @@ type Props = {
 };
 
 export function MobileLockScreen({ support, onUnlocked }: Props) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [showFallbackUI, setShowFallbackUI] = useState(false);
   const [statusMsg, setStatusMsg] = useState(
     support.hasBiometric
       ? 'Verify with fingerprint, face, or mobile screen lock'
@@ -22,30 +23,31 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
   const promptedOnceRef = useRef(false);
 
   const triggerUnlock = useCallback(async () => {
-    if (busy) return;
     setBusy(true);
     setStatusMsg('Waiting for mobile lock verification…');
     const res = await authenticateWithMobileLock(
       'Unlock Expense Tracker',
-      support.hasBiometric
-        ? 'Use fingerprint, face unlock, or mobile screen lock'
-        : 'Confirm your device PIN, pattern, or password'
+      'Verify with your phone lock'
     );
-    setBusy(false);
     if (res.unlocked) {
+      setBusy(false);
       onUnlocked();
       return;
     }
     if (res.inProgress) {
+      // Native launch prompt is already active; stay hidden behind clean privacy scrim
       setBusy(true);
+      setShowFallbackUI(false);
       return;
     }
+    setBusy(false);
+    setShowFallbackUI(true);
     setStatusMsg(
       res.cancelled
         ? 'Unlock cancelled. Tap below to verify with your mobile lock.'
         : res.error || 'Could not verify. Tap below to try again.'
     );
-  }, [busy, onUnlocked, support.hasBiometric]);
+  }, [onUnlocked]);
 
   useEffect(() => {
     const unsub = subscribeMobileLockState((ev) => {
@@ -54,6 +56,7 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
         onUnlocked();
       } else if (!ev.promptActive) {
         setBusy(false);
+        setShowFallbackUI(true);
         setStatusMsg(
           ev.cancelled
             ? 'Unlock cancelled. Tap below to verify with your mobile lock.'
@@ -71,7 +74,7 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
         }
         if (st.promptActive) {
           setBusy(true);
-          setStatusMsg('Waiting for mobile lock verification…');
+          setShowFallbackUI(false);
           return;
         }
         void triggerUnlock();
@@ -80,6 +83,19 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
 
     return unsub;
   }, [onUnlocked, triggerUnlock]);
+
+  // While the native fingerprint / PIN prompt is opening or active, keep only a silent
+  // privacy backdrop so the user goes straight to Android's prompt -> Home with no intermediate screen.
+  if (!showFallbackUI) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Verifying mobile lock"
+        className="fixed inset-0 z-[120] bg-[#050a18]"
+      />
+    );
+  }
 
   return (
     <div
@@ -103,22 +119,15 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-xs space-y-5">
-        <div className="relative flex items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="animate-ping absolute inset-0 rounded-[32px] bg-sky-400/25"
-            style={{ animationDuration: '2.4s' }}
+        <div className="relative w-24 h-24 rounded-[28px] border border-white/25 bg-[#07112b] p-1.5 shadow-[0_18px_40px_-8px_rgba(37,99,235,0.65)]">
+          <img
+            src="./icons/icon-192.png"
+            alt="Expense Tracker logo"
+            className="w-full h-full rounded-[22px] object-cover"
           />
-          <div className="relative w-24 h-24 rounded-[28px] border border-white/25 bg-[#07112b] p-1.5 shadow-[0_18px_40px_-8px_rgba(37,99,235,0.65)]">
-            <img
-              src="./icons/icon-192.png"
-              alt="Expense Tracker logo"
-              className="w-full h-full rounded-[22px] object-cover"
-            />
-            <span className="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 border-2 border-[#07112b] flex items-center justify-center shadow-lg">
-              {support.hasBiometric ? <Fingerprint size={18} /> : <Lock size={16} />}
-            </span>
-          </div>
+          <span className="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 border-2 border-[#07112b] flex items-center justify-center shadow-lg">
+            {support.hasBiometric ? <Fingerprint size={18} /> : <Lock size={16} />}
+          </span>
         </div>
 
         <div className="space-y-1.5">
@@ -128,7 +137,10 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
 
         <button
           type="button"
-          onClick={() => void triggerUnlock()}
+          onClick={() => {
+            setShowFallbackUI(false);
+            void triggerUnlock();
+          }}
           disabled={busy}
           className="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-blue-500 via-blue-600 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 active:scale-[0.98] disabled:opacity-60 px-5 py-3.5 text-sm font-bold text-white shadow-[0_12px_28px_-6px_rgba(37,99,235,0.6)] transition"
         >
