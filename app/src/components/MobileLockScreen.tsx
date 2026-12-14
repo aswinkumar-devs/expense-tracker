@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Fingerprint, Lock, ShieldCheck } from 'lucide-react';
-import { authenticateWithMobileLock, type MobileLockSupport } from '../lib/nativeMobile';
+import {
+  authenticateWithMobileLock,
+  getLaunchLockState,
+  subscribeMobileLockState,
+  type MobileLockSupport,
+} from '../lib/nativeMobile';
 
 type Props = {
   support: MobileLockSupport;
@@ -31,6 +36,10 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
       onUnlocked();
       return;
     }
+    if (res.inProgress) {
+      setBusy(true);
+      return;
+    }
     setStatusMsg(
       res.cancelled
         ? 'Unlock cancelled. Tap below to verify with your mobile lock.'
@@ -39,13 +48,38 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
   }, [busy, onUnlocked, support.hasBiometric]);
 
   useEffect(() => {
-    if (promptedOnceRef.current) return;
-    promptedOnceRef.current = true;
-    const t = window.setTimeout(() => {
-      void triggerUnlock();
-    }, 140);
-    return () => window.clearTimeout(t);
-  }, [triggerUnlock]);
+    const unsub = subscribeMobileLockState((ev) => {
+      if (ev.unlocked) {
+        setBusy(false);
+        onUnlocked();
+      } else if (!ev.promptActive) {
+        setBusy(false);
+        setStatusMsg(
+          ev.cancelled
+            ? 'Unlock cancelled. Tap below to verify with your mobile lock.'
+            : ev.error || 'Could not verify. Tap below to try again.'
+        );
+      }
+    });
+
+    if (!promptedOnceRef.current) {
+      promptedOnceRef.current = true;
+      void getLaunchLockState().then((st) => {
+        if (st.unlocked) {
+          onUnlocked();
+          return;
+        }
+        if (st.promptActive) {
+          setBusy(true);
+          setStatusMsg('Waiting for mobile lock verification…');
+          return;
+        }
+        void triggerUnlock();
+      });
+    }
+
+    return unsub;
+  }, [onUnlocked, triggerUnlock]);
 
   return (
     <div
@@ -54,7 +88,6 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
       aria-label="App locked"
       className="fixed inset-0 z-[120] flex flex-col items-center justify-between px-6 py-12 bg-gradient-to-br from-[#040917] via-[#0b193d] to-[#0f2e66] text-white select-none"
     >
-      {/* Ambient background glow */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-sky-400/20 blur-3xl"

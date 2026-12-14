@@ -12,12 +12,15 @@ import {
   ensureFirstOpenNotificationPrompt,
   fireAppNotification,
   getAppNotifPermission,
+  getLaunchLockState,
   initNotificationChannel,
   isNativeMobile,
   requestAppNotifPermission,
   scheduleDailyCheckInNotification,
   subscribeAndroidBackButton,
   subscribeAppBackgroundLock,
+  subscribeMobileLockState,
+  syncMobileLockConfig,
   syncStatusBarTheme,
 } from './lib/nativeMobile';
 import { MobileLockScreen } from './components/MobileLockScreen';
@@ -410,17 +413,30 @@ function Tracker(){
   useEffect(()=>subscribeAndroidBackButton(()=>backActionRef.current()),[]);
 
   useEffect(()=>{
+    const enabled=localStorage.getItem('bet-app-lock')==='1';
+    void syncMobileLockConfig(enabled);
     void initNotificationChannel();
     void checkMobileLockSupport().then(sup=>{
       setLockSupport(sup);
-      if(localStorage.getItem('bet-app-lock')==='1'&&isNativeMobile()&&!sup.available){
+      if(enabled&&isNativeMobile()&&!sup.available){
         setAppLocked(false);
       }
+    });
+    if(enabled){
+      void getLaunchLockState().then(st=>{
+        if(st.unlocked)setAppLocked(false);
+      });
+    }
+    const unsubLock=subscribeMobileLockState(ev=>{
+      if(ev.unlocked)setAppLocked(false);
     });
     const refreshPerm=()=>void getAppNotifPermission().then(setNotifPerm);
     refreshPerm();
     window.addEventListener('notif-permission-updated',refreshPerm);
-    return()=>window.removeEventListener('notif-permission-updated',refreshPerm);
+    return()=>{
+      unsubLock();
+      window.removeEventListener('notif-permission-updated',refreshPerm);
+    };
   },[]);
 
   useEffect(()=>{
@@ -453,6 +469,7 @@ function Tracker(){
         return;
       }
       localStorage.setItem('bet-app-lock','1');
+      void syncMobileLockConfig(true);
       setLockEnabled(true);
       notify('Mobile Lock enabled ✨');
     }else{
@@ -465,6 +482,7 @@ function Tracker(){
         return;
       }
       localStorage.setItem('bet-app-lock','0');
+      void syncMobileLockConfig(false);
       setLockEnabled(false);
       setAppLocked(false);
       notify('Mobile Lock disabled','info');

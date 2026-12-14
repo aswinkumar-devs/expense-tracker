@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
@@ -13,13 +13,32 @@ export type MobileLockSupport = {
   mode: string;
 };
 
+export type LaunchLockState = {
+  lockEnabled: boolean;
+  unlocked: boolean;
+  promptActive: boolean;
+};
+
+export type LockStateEvent = {
+  unlocked: boolean;
+  cancelled?: boolean;
+  promptActive?: boolean;
+  error?: string;
+};
+
 interface MobileLockPluginInterface {
   isAvailable(): Promise<MobileLockSupport>;
+  setLockConfig(options: { enabled: boolean }): Promise<void>;
+  getLaunchLockState(): Promise<LaunchLockState>;
   authenticate(options?: {
     title?: string;
     subtitle?: string;
     description?: string;
   }): Promise<{ unlocked: boolean }>;
+  addListener(
+    eventName: 'lockStateChanged',
+    listenerFunc: (event: LockStateEvent) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 const MobileLock = registerPlugin<MobileLockPluginInterface>('MobileLock');
@@ -103,10 +122,38 @@ export async function checkMobileLockSupport(): Promise<MobileLockSupport> {
   }
 }
 
+export async function syncMobileLockConfig(enabled: boolean): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    await MobileLock.setLockConfig({ enabled });
+  } catch {
+    // ignore if unavailable
+  }
+}
+
+export async function getLaunchLockState(): Promise<LaunchLockState> {
+  if (!isNativeMobile()) {
+    return { lockEnabled: false, unlocked: true, promptActive: false };
+  }
+  try {
+    return await MobileLock.getLaunchLockState();
+  } catch {
+    return { lockEnabled: false, unlocked: true, promptActive: false };
+  }
+}
+
+export function subscribeMobileLockState(onChange: (ev: LockStateEvent) => void): () => void {
+  if (!isNativeMobile()) return () => {};
+  const handlePromise = MobileLock.addListener('lockStateChanged', onChange);
+  return () => {
+    handlePromise.then((h) => h.remove()).catch(() => {});
+  };
+}
+
 export async function authenticateWithMobileLock(
   title = 'Unlock Expense Tracker',
   subtitle = 'Use your fingerprint, face, or mobile screen lock'
-): Promise<{ unlocked: boolean; cancelled?: boolean; error?: string }> {
+): Promise<{ unlocked: boolean; cancelled?: boolean; inProgress?: boolean; error?: string }> {
   if (!isNativeMobile()) {
     return { unlocked: true };
   }
@@ -122,8 +169,9 @@ export async function authenticateWithMobileLock(
   } catch (err) {
     suppressAutoLock(2500);
     const msg = err instanceof Error ? err.message : String(err || 'Authentication cancelled');
+    const inProgress = msg.toLowerCase().includes('already in progress');
     const cancelled = msg.toLowerCase().includes('cancel');
-    return { unlocked: false, cancelled, error: msg };
+    return { unlocked: false, cancelled, inProgress, error: msg };
   }
 }
 
