@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <script>
+      (function(){try{var d=localStorage.getItem('bet-dark');if(d==='1'||(!d&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.classList.add('dark')}catch(e){}})();
+    </script>
+
+    <title>Monthly Expense Tracker</title>
+    <meta name="description" content="Track daily and monthly expenses." />
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="./icons/app-icon.svg" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./icons/icon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./icons/icon-48.png" />
+    <link rel="shortcut icon" href="./icons/icon-96.png" />
+
+    <!-- Apple / iOS -->
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Expense Tracker" />
+
+    <!-- Android / Chrome -->
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563EB" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#050a18" media="(prefers-color-scheme: dark)" />
+    <meta name="application-name" content="Expense Tracker" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
