@@ -221,20 +221,21 @@ export function SalaryTracker({
   );
   const cashInHand = totalIncome - totalExpenses - totalSavings - totalFamily;
 
-  const animBalance = useAnimatedNumber(cashInHand);
-  const animExpenses = useAnimatedNumber(totalExpenses);
-  const animFamily = useAnimatedNumber(totalFamily);
-  const animSavings = useAnimatedNumber(totalSavings);
+  const isCurrentMonth = monthKey === currentMonthKey();
+  const remainingDays = isCurrentMonth ? Math.max(1, daysInMonth(monthKey) - new Date().getDate() + 1) : 1;
+  const safeDaily = Math.max(0, cashInHand) / remainingDays;
+
+  const animBalance = useAnimatedNumber(cashInHand, 260, 9999);
+  const animExpenses = useAnimatedNumber(totalExpenses, 260, 9999);
+  const animFamily = useAnimatedNumber(totalFamily, 260, 9999);
+  const animSavings = useAnimatedNumber(totalSavings, 260, 9999);
+  const animSafeOrTotal = useAnimatedNumber(isCurrentMonth && totalIncome > 0 ? safeDaily : totalIncome, 260, 9999);
 
   const expensePct = totalIncome > 0 ? Math.min(100, (totalExpenses / totalIncome) * 100) : 0;
   const familyPct = totalIncome > 0 ? Math.min(100 - expensePct, (totalFamily / totalIncome) * 100) : 0;
   const savingPct = totalIncome > 0 ? Math.min(100 - expensePct - familyPct, (totalSavings / totalIncome) * 100) : 0;
   const goal = monthData.savingsGoal || 0;
   const goalPct = goal > 0 ? Math.min(100, Math.round((totalSavings / goal) * 100)) : 0;
-
-  const isCurrentMonth = monthKey === currentMonthKey();
-  const remainingDays = isCurrentMonth ? Math.max(1, daysInMonth(monthKey) - new Date().getDate() + 1) : 1;
-  const safeDaily = Math.max(0, cashInHand) / remainingDays;
 
   const counts = useMemo(() => {
     const c = { expense: 0, saving: 0, income: 0, family: 0 };
@@ -773,7 +774,7 @@ export function SalaryTracker({
             <div>
               <span className="block text-[10px] font-medium text-indigo-100/90">Safe / day</span>
               <b className="text-xs sm:text-sm font-bold tabular-nums text-white">
-                {isCurrentMonth && totalIncome > 0 ? formatINR(safeDaily) : formatINR(totalIncome)}
+                {formatINR(animSafeOrTotal)}
               </b>
             </div>
           </div>

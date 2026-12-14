@@ -161,6 +161,7 @@ function Tracker(){
   const [pickerYear,setPickerYear]=useState(()=>new Date().getFullYear());
   const [splash,setSplash]=useState<'show'|'zoom'|'done'>('done');
   const [splashRun,setSplashRun]=useState(0);
+  const [homeRefreshKey,setHomeRefreshKey]=useState(0);
   const lastHomeTap=useRef(0);
   const swipeRef=useRef<{x:number;y:number;time:number;locked:'h'|'v'|null}|null>(null);
   const swipeWrapRef=useRef<HTMLDivElement>(null);
@@ -170,7 +171,10 @@ function Tracker(){
     if(splashRun===0)return;
     setSplash('show');
     const t1=setTimeout(()=>setSplash('zoom'),1450);
-    const t2=setTimeout(()=>setSplash('done'),1860);
+    const t2=setTimeout(()=>{
+      setSplash('done');
+      setHomeRefreshKey(k=>k+1);
+    },1860);
     return()=>{clearTimeout(t1);clearTimeout(t2)};
   },[splashRun]);
 
@@ -330,7 +334,10 @@ function Tracker(){
     if(now-lastHomeTap.current<360){
       lastHomeTap.current=0;
       switchTab('home');
-      setStore(s=>setActiveMonth(ensureCurrentMonth(s),currentMonthKey()));
+      setStore(s=>setActiveMonth(ensureCurrentMonth(loadStore()||s),currentMonthKey()));
+      setWalletVersion(v=>v+1);
+      setHomeRefreshKey(k=>k+1);
+      setFlashKey(k=>k+1);
       setFlyAngle(Math.round(Math.atan2(-0.6*window.innerHeight,1.24*window.innerWidth)*(180/Math.PI)));
       window.scrollTo({top:0,behavior:'smooth'});
       setSplashRun(n=>n+1);
@@ -485,7 +492,7 @@ function Tracker(){
   }
 
   return <div className={`relative flex flex-col overflow-x-clip ${tab==='home'?'h-[100dvh] overflow-hidden overscroll-none':'min-h-[100dvh] pb-32'} ${bgStyle==='classic'?'bg-aurora-classic':'bg-aurora'} text-slate-900 dark:text-slate-100`}>
-    {splash!=='done'&&<div key={splashRun} onClick={()=>setSplash('done')} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
+    {splash!=='done'&&<div key={splashRun} onClick={()=>{setSplash('done');setHomeRefreshKey(k=>k+1)}} role="presentation" className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer bg-[#f4f7ff] dark:bg-black ${splash==='zoom'?'k-exit pointer-events-none':''}`}>
       {/* Full-screen sweeping flight trail (exact -12vw,78vh -> 112vw,18vh path) */}
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none fixed inset-0 w-full h-full">
         <defs>
@@ -737,7 +744,7 @@ function Tracker(){
       onTouchCancel={()=>{swipeRef.current=null;resetSwipeTransform(true)}}
       className={tab==='home'?'flex-1 min-h-0 w-full min-w-0 overflow-hidden flex flex-col touch-pan-y':'flex-1 w-full min-w-0 flex flex-col touch-pan-y'}
     >
-    {tab==='home'&&<main key={`home-${month.monthKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full min-w-0 max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(118px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
+    {tab==='home'&&<main key={`home-${month.monthKey}-${homeRefreshKey}`} className={`${tabDir==='right'?'animate-tab-right':'animate-tab-left'} relative flex-1 min-h-0 overflow-hidden w-full min-w-0 max-w-lg mx-auto px-3 sm:px-4 pt-1.5 pb-[calc(118px+env(safe-area-inset-bottom))] flex flex-col gap-1.5`}>
       <HomeDashboard
         month={month}
         storeMonths={store.months}
@@ -1242,11 +1249,11 @@ function HomeDashboard({
   const totalMonthlySpend=total+wallet.expenses+wallet.family;
   const walletBalance=wallet.salary+wallet.income-wallet.expenses-wallet.savings-wallet.family;
 
-  const animMonthlySpend=useAnimatedNumber(totalMonthlySpend,220,0);
-  const animBusFare=useAnimatedNumber(busFareTotal,220,0);
-  const animDailyTotal=useAnimatedNumber(total,220,0);
-  const animSaved=useAnimatedNumber(wallet.savings,220,0);
-  const animAvailableCash=useAnimatedNumber(walletBalance,220,0);
+  const animMonthlySpend=useAnimatedNumber(totalMonthlySpend,260,9999);
+  const animBusFare=useAnimatedNumber(busFareTotal,260,9999);
+  const animDailyTotal=useAnimatedNumber(total,260,9999);
+  const animSaved=useAnimatedNumber(wallet.savings,260,9999);
+  const animAvailableCash=useAnimatedNumber(walletBalance,260,9999);
 
   const [dailyQuote,setDailyQuote]=useState<DailyQuote>(()=>ensureInitialDailyQuote());
   const quoteTheme=useMemo(()=>getDailyQuoteTheme(dailyQuote.date),[dailyQuote.date]);
@@ -1361,7 +1368,7 @@ function HomeDashboard({
             </div>
           </div>
 
-          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>=100?'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]':budgetPct>=80?'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden"><div className={`progress-shimmer h-full rounded-full transition-all duration-500 ${budgetPct>115?'bg-gradient-to-r from-red-400 via-orange-300 to-white shadow-[0_0_10px_rgba(248,113,113,0.8)]':budgetPct>100?'bg-gradient-to-r from-orange-300 via-amber-200 to-white shadow-[0_0_10px_rgba(251,146,60,0.8)]':'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'}`} style={{width:`${Math.min(100,budgetPct)}%`}}/></div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
             <span className={`inline-flex items-center gap-1.5 min-w-0 truncate ${walletBalance<0?'text-rose-300':'text-emerald-200'}`}>
@@ -1785,6 +1792,9 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
  const wAccMap=new Map<string,number>();
  for(const e of wActiveRows){const acc=e.account||'Bank / UPI';wAccMap.set(acc,(wAccMap.get(acc)||0)+e.amount)}
  const wAccs=[...wAccMap.entries()].sort((a,b)=>b[1]-a[1]);
+ const animWeekly=useAnimatedNumber(weekly,260,9999);
+ const animWIncome=useAnimatedNumber(wIncome,260,9999);
+ const animWSaving=useAnimatedNumber(wSaving,260,9999);
 
  return <div className="w-full min-w-0 space-y-3" onClick={()=>{if(selectedDay)setSelectedDay(null);if(selectedWalletDay)setSelectedWalletDay(null)}}>
   {/* Mode Switcher */}
@@ -1799,7 +1809,7 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
   {(mode==='expenses'||mode==='both')&&<div key={`exp-${mode}`} className="animate-tab-in space-y-3">
    {mode==='both'&&<div><div className="glass-pill"><Receipt size={14} className="text-sky-500"/><b className="text-xs uppercase tracking-wider text-slate-800 dark:text-sky-300">Daily Expenses</b></div></div>}
    <div className="grid grid-cols-2 gap-2">
-    <div className="stat"><span>Last 7 days</span><b>{formatINR(weekly)}</b></div>
+    <div className="stat"><span>Last 7 days</span><b>{formatINR(animWeekly)}</b></div>
     <div className="stat"><span>vs last month</span><b className={delta>0?'text-rose-600 dark:text-red-400':'text-emerald-600 dark:text-emerald-400'}>{delta>=0?'+':''}{delta.toFixed(0)}%</b></div>
    </div>
    <section className="panel">
@@ -1840,8 +1850,8 @@ function ExpenseStats({store,month}:{store:Store;month:ReturnType<typeof getActi
   {(mode==='wallet'||mode==='both')&&<div key={`wal-${mode}`} className="animate-tab-in space-y-3">
    {mode==='both'&&<div className="pt-2"><div className="glass-pill"><Wallet size={14} className="text-blue-600 dark:text-sky-400"/><b className="text-xs uppercase tracking-wider text-slate-800 dark:text-sky-300">Wallet &amp; Savings</b></div></div>}
    <div className="grid grid-cols-2 gap-2">
-    <div className="stat"><span>Total Inflow</span><b>{formatINR(wIncome)}</b></div>
-    <div className="stat"><span>Savings Rate</span><b className="text-emerald-600 dark:text-emerald-400">{wSaveRate}% <span className="text-xs font-normal text-slate-600 dark:text-slate-300">({formatINR(wSaving)})</span></b></div>
+    <div className="stat"><span>Total Inflow</span><b>{formatINR(animWIncome)}</b></div>
+    <div className="stat"><span>Savings Rate</span><b className="text-emerald-600 dark:text-emerald-400">{wSaveRate}% <span className="text-xs font-normal text-slate-600 dark:text-slate-300">({formatINR(animWSaving)})</span></b></div>
    </div>
    <section className="panel space-y-2">
     <div className="flex items-center justify-between text-xs">

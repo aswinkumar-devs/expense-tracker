@@ -37,6 +37,88 @@ type Props = {
   notify: (msg: string, type?: 'success' | 'error' | 'info') => void;
 };
 
+const SKY_RAMP: Array<{ pct: number; rgb: [number, number, number] }> = [
+  { pct: 0, rgb: [29, 78, 216] },     // #1d4ed8 Deep Royal Blue
+  { pct: 40, rgb: [37, 99, 235] },    // #2563eb Clear Blue
+  { pct: 75, rgb: [14, 165, 233] },   // #0ea5e9 Sky Blue
+  { pct: 100, rgb: [56, 189, 248] },  // #38bdf8 Light Sky Blue (at ₹0 left)
+  { pct: 106, rgb: [245, 158, 11] },  // #f59e0b Warm Amber-Orange (just negative)
+  { pct: 116, rgb: [234, 88, 12] },   // #ea580c Vivid Sunset Orange
+  { pct: 128, rgb: [220, 38, 38] },   // #dc2626 True Red
+  { pct: 142, rgb: [153, 27, 27] },   // #991b1b Deep Crimson Red
+];
+
+function sampleSkyRgb(pct: number): [number, number, number] {
+  const maxPct = SKY_RAMP[SKY_RAMP.length - 1].pct;
+  const clamped = Math.max(0, Math.min(maxPct, Number.isFinite(pct) ? pct : 0));
+  for (let i = 0; i < SKY_RAMP.length - 1; i++) {
+    const a = SKY_RAMP[i];
+    const b = SKY_RAMP[i + 1];
+    if (clamped >= a.pct && clamped <= b.pct) {
+      const span = Math.max(1, b.pct - a.pct);
+      const linear = (clamped - a.pct) / span;
+      // Smoothstep easing prevents harsh hue corners between gradient stages
+      const t = linear * linear * (3 - 2 * linear);
+      return [
+        Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t),
+        Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t),
+        Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t),
+      ];
+    }
+  }
+  return SKY_RAMP[SKY_RAMP.length - 1].rgb;
+}
+
+function rgbCss(rgb: [number, number, number], alpha: number): string {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+}
+
+function getBudgetFadeStyle(
+  pct: number,
+  left: number,
+  budget: number
+): {
+  c1: string;
+  c2: string;
+  c3: string;
+  boxShadow: string;
+  barClass: string;
+} {
+  const safePct = Math.max(0, Number.isFinite(pct) ? pct : 0);
+  let stop1: [number, number, number];
+  let stop2: [number, number, number];
+  let stop3: [number, number, number];
+  let barClass: string;
+
+  if (budget > 0 && left < 0) {
+    // Strictly below ₹0 (negative remaining): Orange -> Sunset Orange -> True Red
+    const over = Math.max(0.1, safePct - 100);
+    const eff = 106 + Math.min(36, over * 1.35);
+    stop1 = sampleSkyRgb(Math.max(103, eff - 6));
+    stop2 = sampleSkyRgb(eff);
+    stop3 = sampleSkyRgb(Math.min(142, eff + 8));
+    barClass =
+      eff >= 124
+        ? 'from-red-200 via-orange-100 to-white shadow-[0_0_10px_rgba(252,165,165,0.85)]'
+        : 'from-orange-200 via-amber-100 to-white shadow-[0_0_10px_rgba(253,186,116,0.85)]';
+  } else {
+    // Within budget (left >= 0): fade smoothly only from Blue -> Light Sky Blue
+    const inBudgetPct = Math.min(100, safePct);
+    stop1 = sampleSkyRgb(Math.max(0, inBudgetPct - 12));
+    stop2 = sampleSkyRgb(inBudgetPct);
+    stop3 = sampleSkyRgb(Math.min(100, inBudgetPct + 14));
+    barClass = 'from-cyan-200 via-sky-100 to-white shadow-[0_0_10px_rgba(125,211,252,0.85)]';
+  }
+
+  return {
+    c1: rgbCss(stop1, 0.94),
+    c2: rgbCss(stop2, 0.92),
+    c3: rgbCss(stop3, 0.90),
+    boxShadow: `0 14px 34px -8px ${rgbCss(stop2, 0.44)}, inset 0 1px 0 rgba(255, 255, 255, 0.36)`,
+    barClass,
+  };
+}
+
 export function DailyExpenseTracker({
   store,
   month,
@@ -93,9 +175,10 @@ export function DailyExpenseTracker({
   const safeDaily = Math.max(0, left) / remainingDays;
   const budgetPct = month.budget > 0 ? (total / month.budget) * 100 : 0;
 
-  const animSpent = useAnimatedNumber(total);
-  const animToday = useAnimatedNumber(todayTotal);
-  const animLeft = useAnimatedNumber(left);
+  const animSpent = useAnimatedNumber(total, 260, 9999);
+  const animToday = useAnimatedNumber(todayTotal, 260, 9999);
+  const animLeft = useAnimatedNumber(left, 260, 9999);
+  const animAvg = useAnimatedNumber(avg, 260, 9999);
 
   // Today count per route for quick-add subtle feedback
   const todayRouteCounts = useMemo(() => {
@@ -255,19 +338,32 @@ export function DailyExpenseTracker({
     : filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const unitLabel = isDateGrouped ? 'days' : 'entries';
 
+  const budgetFade = useMemo(
+    () => getBudgetFadeStyle(budgetPct, left, month.budget),
+    [budgetPct, left, month.budget]
+  );
+
   return (
     <div className="w-full min-w-0 space-y-3">
-      {/* 1. Calendar-Matched Cool Blue Glassy Hero Card */}
+      {/* 1. Progressive Budget Health Glassy Hero Card (Blue -> Light Blue -> Orange -> Red) */}
       <section
-        key={flashKey}
-        className={`${flashKey > 0 ? 'animate-card-flash' : ''} hero-card relative overflow-hidden rounded-[24px] border border-white/40 backdrop-blur-xl text-white shadow-[0_14px_34px_-8px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] ${
-          budgetPct >= 100
-            ? 'bg-gradient-to-br from-rose-600/85 via-rose-500/80 to-red-400/80 shadow-rose-500/35'
-            : budgetPct >= 80
-            ? 'bg-gradient-to-br from-amber-500/85 via-orange-400/80 to-amber-400/80 shadow-amber-500/35'
-            : 'bg-gradient-to-br from-blue-700/85 via-blue-600/80 to-sky-500/80 dark:border-blue-300/30 dark:from-blue-700/85 dark:via-blue-600/80 dark:to-sky-500/80'
-        }`}
+        style={
+          {
+            '--bg-fade-1': budgetFade.c1,
+            '--bg-fade-2': budgetFade.c2,
+            '--bg-fade-3': budgetFade.c3,
+            boxShadow: budgetFade.boxShadow,
+          } as React.CSSProperties
+        }
+        className="hero-card budget-fade-card relative overflow-hidden rounded-[24px] border border-white/35 backdrop-blur-xl text-white"
       >
+        {flashKey > 0 && (
+          <span
+            key={flashKey}
+            aria-hidden="true"
+            className="animate-card-flash pointer-events-none absolute inset-0 rounded-[24px]"
+          />
+        )}
         <span aria-hidden="true" className="animate-bubble-a pointer-events-none absolute -top-12 -right-8 w-40 h-40 rounded-full bg-white/25" />
         <span aria-hidden="true" className="animate-bubble-b pointer-events-none absolute -bottom-14 right-12 w-36 h-36 rounded-full bg-cyan-100/25" />
 
@@ -340,31 +436,25 @@ export function DailyExpenseTracker({
             </div>
             <div>
               <span className="block text-[10px] font-medium text-blue-100/90">Left</span>
-              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? 'text-rose-200' : 'text-emerald-200'}`}>
+              <b className={`text-xs sm:text-sm font-bold tabular-nums ${left < 0 ? (budgetPct >= 118 ? 'text-red-100 underline decoration-red-200/70' : 'text-amber-100') : 'text-emerald-200'}`}>
                 {formatINR(animLeft)}
               </b>
             </div>
             <div>
               <span className="block text-[10px] font-medium text-blue-100/90">Avg / day</span>
-              <b className="text-xs sm:text-sm font-bold tabular-nums text-sky-100">{formatINR(avg)}</b>
+              <b className="text-xs sm:text-sm font-bold tabular-nums text-sky-100">{formatINR(animAvg)}</b>
             </div>
           </div>
 
           <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
             <div
-              className={`progress-shimmer h-full rounded-full transition-all duration-500 ${
-                budgetPct >= 100
-                  ? 'bg-gradient-to-r from-rose-300 via-pink-200 to-white shadow-[0_0_10px_rgba(253,164,175,0.8)]'
-                  : budgetPct >= 80
-                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-white shadow-[0_0_10px_rgba(252,211,77,0.8)]'
-                  : 'bg-gradient-to-r from-emerald-300 via-cyan-200 to-white shadow-[0_0_10px_rgba(103,232,249,0.8)]'
-              }`}
+              className={`progress-shimmer h-full rounded-full transition-all duration-500 bg-gradient-to-r ${budgetFade.barClass}`}
               style={{ width: `${Math.min(100, budgetPct)}%` }}
             />
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-            <span className={`truncate ${left < 0 ? 'text-rose-200' : 'text-blue-50'}`}>
+            <span className={`truncate ${left < 0 ? 'text-red-100' : 'text-blue-50'}`}>
               {isCurrentMonth && month.budget > 0
                 ? left >= 0
                   ? `Safe ${formatINR(safeDaily)}/day`
