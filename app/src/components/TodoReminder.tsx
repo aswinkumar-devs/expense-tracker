@@ -152,11 +152,18 @@ export function useTodoReminderWatcher(
     }
 
     check();
-    const id = setInterval(check, 15000);
+    const id = setInterval(check, 3000);
+    const onVisible = () => {
+      if (!document.hidden) check();
+    };
     window.addEventListener('todo-reminders-updated', check);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(id);
       window.removeEventListener('todo-reminders-updated', check);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [notify]);
 

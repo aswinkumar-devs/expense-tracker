@@ -259,6 +259,59 @@ export type RichNotifOptions = {
   scheduleAt?: Date;
 };
 
+export type ExactAlarmStatus = 'granted' | 'denied' | 'prompt' | 'unsupported';
+
+export function parseDailyTime(raw: string): {
+  hour: number;
+  minute: number;
+  normalized: string;
+  label12h: string;
+} {
+  const match = /^(\d{1,2}):(\d{2})$/.exec((raw || '').trim());
+  let hour = 20;
+  let minute = 30;
+  if (match) {
+    const h = Number(match[1]);
+    const min = Number(match[2]);
+    if (Number.isInteger(h) && Number.isInteger(min) && h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+      hour = h;
+      minute = min;
+    }
+  }
+  const normalized = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const label12h = `${h12}:${String(minute).padStart(2, '0')} ${period}`;
+  return { hour, minute, normalized, label12h };
+}
+
+export async function checkExactAlarmSetting(): Promise<ExactAlarmStatus> {
+  if (!isNativeMobile()) return 'unsupported';
+  try {
+    const res = await LocalNotifications.checkExactNotificationSetting();
+    const s = res?.exact_alarm;
+    if (s === 'granted') return 'granted';
+    if (s === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function openExactAlarmSettings(): Promise<ExactAlarmStatus> {
+  if (!isNativeMobile()) return 'unsupported';
+  suppressAutoLock(15000);
+  try {
+    const res = await LocalNotifications.changeExactNotificationSetting();
+    const s = res?.exact_alarm;
+    if (s === 'granted') return 'granted';
+    if (s === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export async function fireAppNotification(
   title: string,
   body: string,
@@ -282,10 +335,8 @@ export async function fireAppNotification(
         iconColor: '#2563EB',
         actionTypeId: 'EXPENSE_ALERT',
         autoCancel: true,
-        schedule: {
-          at: options.scheduleAt ?? new Date(Date.now() + 250),
-          allowWhileIdle: true,
-        },
+        // Omit schedule for instant notifications so Android posts immediately via NotificationManager.notify
+        ...(options.scheduleAt ? { schedule: { at: options.scheduleAt, allowWhileIdle: true } } : {}),
       };
       await LocalNotifications.schedule({ notifications: [notif] });
       return;
@@ -397,7 +448,10 @@ export async function syncScheduledTodoNotifications(
   }
 }
 
-export async function scheduleDailyCheckInNotification(enabled: boolean): Promise<boolean> {
+export async function scheduleDailyCheckInNotification(
+  enabled: boolean,
+  timeHHMM = '20:30'
+): Promise<boolean> {
   if (!isNativeMobile()) return false;
   try {
     await initNotificationChannel();
@@ -405,6 +459,7 @@ export async function scheduleDailyCheckInNotification(enabled: boolean): Promis
     if (!enabled) return true;
     const { display } = await LocalNotifications.checkPermissions();
     if (display !== 'granted') return false;
+    const { hour, minute, label12h } = parseDailyTime(timeHHMM);
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -413,7 +468,7 @@ export async function scheduleDailyCheckInNotification(enabled: boolean): Promis
           body: "Log today's bus fares and wallet expenses to stay on budget.",
           largeBody:
             "Take 10 seconds to record today's trips, food, or savings in Expense Tracker.",
-          summaryText: 'Daily Check-In · 8:30 PM',
+          summaryText: `Daily Check-In · ${label12h}`,
           channelId: NOTIF_CHANNEL_ID,
           smallIcon: 'ic_stat_expense',
           largeIcon: 'ic_notif_logo',
@@ -421,7 +476,7 @@ export async function scheduleDailyCheckInNotification(enabled: boolean): Promis
           actionTypeId: 'EXPENSE_ALERT',
           autoCancel: true,
           schedule: {
-            on: { hour: 20, minute: 30 },
+            on: { hour, minute },
             repeats: true,
             allowWhileIdle: true,
           },

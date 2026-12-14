@@ -1,13 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BarChart3, BellRing, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Fingerprint, GripVertical, Heart, History, Home, Lock, Menu, PiggyBank, Plus, Receipt, RotateCcw, Settings, ShieldCheck, Sparkles, Sun, TrendingDown, TrendingUp, Upload, Users, Wallet, Waves, X, Trash2, Pencil, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, BellRing, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Eye, EyeOff, Fingerprint, GripVertical, Heart, History, Home, Lock, Menu, PiggyBank, Plus, Receipt, RotateCcw, Settings, ShieldCheck, Sparkles, Sun, TrendingDown, TrendingUp, Upload, Users, Wallet, Waves, X, Trash2, Pencil, Undo2 } from 'lucide-react';
 import type { ExpenseRow, Store } from './lib/types';
 import { loadStore, saveStore, ensureCurrentMonth, getActiveMonth, setActiveMonth, upsertRow, deleteRow, clearMonth, setBudget, updateSchema, deleteHistoryMonth } from './lib/storage';
 import { monthlyTotal, remainingBudget, todaysExpense } from './lib/calculator';
 import { currentMonthKey, downloadFile, formatINR, formatMonthLabel, MONTH_NAMES, todayISO, uid } from './lib/utils';
 import {
   type AppNotifPermission,
+  type ExactAlarmStatus,
   type MobileLockSupport,
   authenticateWithMobileLock,
+  checkExactAlarmSetting,
   checkMobileLockSupport,
   ensureFirstOpenNotificationPrompt,
   fireAppNotification,
@@ -15,6 +17,8 @@ import {
   getLaunchLockState,
   initNotificationChannel,
   isNativeMobile,
+  openExactAlarmSettings,
+  parseDailyTime,
   requestAppNotifPermission,
   scheduleDailyCheckInNotification,
   subscribeAndroidBackButton,
@@ -184,7 +188,9 @@ function Tracker(){
   const [appLocked,setAppLocked]=useState(()=>localStorage.getItem('bet-app-lock')==='1');
   const [lockSupport,setLockSupport]=useState<MobileLockSupport>({available:false,hasBiometric:false,hasDeviceLock:false,mode:'web'});
   const [notifPerm,setNotifPerm]=useState<AppNotifPermission>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission);
+  const [exactAlarm,setExactAlarm]=useState<ExactAlarmStatus>('unsupported');
   const [dailyCheckIn,setDailyCheckIn]=useState(()=>localStorage.getItem('bet-daily-checkin')==='1');
+  const [dailyCheckInTime,setDailyCheckInTime]=useState(()=>parseDailyTime(localStorage.getItem('bet-daily-checkin-time')||'20:30').normalized);
   const [splash,setSplash]=useState<'show'|'zoom'|'done'>('done');
   const [splashRun,setSplashRun]=useState(0);
   const [homeRefreshKey,setHomeRefreshKey]=useState(0);
@@ -430,12 +436,18 @@ function Tracker(){
     const unsubLock=subscribeMobileLockState(ev=>{
       if(ev.unlocked)setAppLocked(false);
     });
-    const refreshPerm=()=>void getAppNotifPermission().then(setNotifPerm);
+    const refreshPerm=()=>{
+      void getAppNotifPermission().then(setNotifPerm);
+      void checkExactAlarmSetting().then(setExactAlarm);
+    };
+    const onVis=()=>{if(!document.hidden)refreshPerm()};
     refreshPerm();
     window.addEventListener('notif-permission-updated',refreshPerm);
+    document.addEventListener('visibilitychange',onVis);
     return()=>{
       unsubLock();
       window.removeEventListener('notif-permission-updated',refreshPerm);
+      document.removeEventListener('visibilitychange',onVis);
     };
   },[]);
 
@@ -524,10 +536,36 @@ function Tracker(){
     }
     localStorage.setItem('bet-daily-checkin',next?'1':'0');
     setDailyCheckIn(next);
+    const parsed=parseDailyTime(dailyCheckInTime);
     if(isNativeMobile()){
-      await scheduleDailyCheckInNotification(next);
+      await scheduleDailyCheckInNotification(next,parsed.normalized);
     }
-    notify(next?'Daily 8:30 PM check-in alert enabled':'Daily check-in alert turned off','info');
+    notify(next?`Daily ${parsed.label12h} check-in alert enabled`:'Daily check-in alert turned off','info');
+  }
+
+  async function updateDailyCheckInTime(nextRaw:string){
+    const parsed=parseDailyTime(nextRaw);
+    setDailyCheckInTime(parsed.normalized);
+    localStorage.setItem('bet-daily-checkin-time',parsed.normalized);
+    if(dailyCheckIn){
+      if(isNativeMobile()){
+        await scheduleDailyCheckInNotification(true,parsed.normalized);
+      }
+      notify(`Daily reminder updated to ${parsed.label12h} ✨`);
+    }else{
+      notify(`Check-in time set to ${parsed.label12h} (turn toggle on to activate)`,'info');
+    }
+  }
+
+  async function handleEnableExactAlarms(){
+    const status=await openExactAlarmSettings();
+    setExactAlarm(status);
+    if(status==='granted'){
+      notify('Exact alarm timing enabled · zero delay ✨');
+      if(dailyCheckIn&&isNativeMobile()){
+        await scheduleDailyCheckInNotification(true,dailyCheckInTime);
+      }
+    }
   }
 
   async function sendTestBrandedNotification(){
@@ -1246,18 +1284,58 @@ function Tracker(){
             </button>
           )}
         </div>
-        <div className="pt-2 border-t border-blue-100/80 dark:border-white/10 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-slate-700 dark:text-slate-200 font-medium">Daily evening spend check-in (8:30 PM)</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={dailyCheckIn}
-            aria-label="Toggle daily check-in reminder"
-            onClick={()=>void toggleDailyCheckIn(!dailyCheckIn)}
-            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${dailyCheckIn?'bg-blue-600':'bg-slate-300 dark:bg-slate-700'}`}
-          >
-            <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${dailyCheckIn?'translate-x-4':'translate-x-0'}`}/>
-          </button>
+        <div className="pt-2 border-t border-blue-100/80 dark:border-white/10 space-y-2 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="block text-slate-700 dark:text-slate-200 font-medium">Daily check-in ({parseDailyTime(dailyCheckInTime).label12h})</span>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">Tap time below to edit daily reminder</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dailyCheckIn}
+              aria-label="Toggle daily check-in reminder"
+              onClick={()=>void toggleDailyCheckIn(!dailyCheckIn)}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${dailyCheckIn?'bg-blue-600':'bg-slate-300 dark:bg-slate-700'}`}
+            >
+              <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${dailyCheckIn?'translate-x-4':'translate-x-0'}`}/>
+            </button>
+          </div>
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] px-2.5 py-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+              <Clock size={13} className="text-blue-600 dark:text-sky-400"/>
+              Scheduler time
+            </span>
+            <input
+              type="time"
+              aria-label="Daily check-in notification time"
+              value={dailyCheckInTime}
+              onChange={e=>void updateDailyCheckInTime(e.target.value)}
+              className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-0.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-400"
+            />
+          </label>
+          {isNativeMobile()&&exactAlarm!=='unsupported'&&(
+            exactAlarm==='granted'?(
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span>Exact alarm timing active · Tasks &amp; Daily Alerts on time</span>
+                <Check size={13}/>
+              </div>
+            ):(
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 px-2.5 py-1.5">
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-bold text-amber-800 dark:text-amber-200">Prevent Android Alarm Delay</span>
+                  <span className="block text-[10px] text-amber-700/90 dark:text-amber-300/80">Allow Exact Alarms for on-time Tasks &amp; Check-in</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={()=>void handleEnableExactAlarms()}
+                  className="shrink-0 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white active:scale-95 transition"
+                >
+                  Enable
+                </button>
+              </div>
+            )
+          )}
         </div>
         <button
           type="button"
