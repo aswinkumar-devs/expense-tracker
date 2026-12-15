@@ -72,7 +72,7 @@ export function MobileLockScreen({ support, onUnlocked }: Props) {
           onUnlocked();
           return;
         }
-        if (st.promptActive) {
+        if (st.promptActive || st.launchFlow) {
           setBusy(true);
           setShowFallbackUI(false);
           return;

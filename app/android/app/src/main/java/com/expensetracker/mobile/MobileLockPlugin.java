@@ -32,7 +32,7 @@ public class MobileLockPlugin extends Plugin {
     private static volatile boolean launchUnlocked = false;
     private static volatile boolean promptShowing = false;
     private static volatile boolean launchPromptTriggered = false;
-    private static volatile boolean autoRetryAttempted = false;
+    private static volatile int autoRetryCount = 0;
     private static volatile long launchTriggerElapsedMs = 0L;
     private static volatile long lastSuccessElapsedMs = 0L;
     private static volatile MobileLockPlugin activeInstance = null;
@@ -43,7 +43,7 @@ public class MobileLockPlugin extends Plugin {
         launchUnlocked = !enabled;
         promptShowing = false;
         launchPromptTriggered = false;
-        autoRetryAttempted = false;
+        autoRetryCount = 0;
         launchTriggerElapsedMs = 0L;
         lastSuccessElapsedMs = 0L;
     }
@@ -76,7 +76,7 @@ public class MobileLockPlugin extends Plugin {
             return;
         }
         launchPromptTriggered = true;
-        autoRetryAttempted = false;
+        autoRetryCount = 0;
         launchTriggerElapsedMs = SystemClock.elapsedRealtime();
         showPromptInternal(
             activity,
@@ -152,6 +152,7 @@ public class MobileLockPlugin extends Plugin {
         ret.put("lockEnabled", enabled);
         ret.put("unlocked", !enabled || launchUnlocked || recentlyUnlocked);
         ret.put("promptActive", promptShowing);
+        ret.put("launchFlow", enabled && launchLockRequired && !launchUnlocked);
         ret.put("recentlyUnlocked", recentlyUnlocked);
         call.resolve(ret);
     }
@@ -248,17 +249,17 @@ public class MobileLockPlugin extends Plugin {
                         long sinceLaunch = SystemClock.elapsedRealtime() - launchTriggerElapsedMs;
                         boolean focusTransientCancel =
                             isLaunchFlow
-                                && !autoRetryAttempted
+                                && autoRetryCount < 2
                                 && (errorCode == BiometricPrompt.ERROR_CANCELED || errorCode == BiometricPrompt.ERROR_HW_UNAVAILABLE)
-                                && sinceLaunch < 900;
+                                && sinceLaunch < 1500;
 
                         if (focusTransientCancel && !activity.isFinishing() && !activity.isDestroyed()) {
-                            autoRetryAttempted = true;
+                            autoRetryCount++;
                             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                                 if (!activity.isFinishing() && !activity.isDestroyed() && !launchUnlocked && !promptShowing) {
-                                    showPromptInternal(activity, title, subtitle, description, call, false);
+                                    showPromptInternal(activity, title, subtitle, description, call, true);
                                 }
-                            }, 120);
+                            }, 220);
                             return;
                         }
 

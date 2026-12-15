@@ -193,6 +193,7 @@ function Tracker(){
   const [exactAlarm,setExactAlarm]=useState<ExactAlarmStatus>('unsupported');
   const [dailyCheckIn,setDailyCheckIn]=useState(()=>localStorage.getItem('bet-daily-checkin')==='1');
   const [dailyCheckInTimes,setDailyCheckInTimes]=useState<string[]>(loadDailyCheckInTimes);
+  const [editingReminderIdx,setEditingReminderIdx]=useState<number|null>(null);
   const [splash,setSplash]=useState<'show'|'zoom'|'done'>('done');
   const [splashRun,setSplashRun]=useState(0);
   const [homeRefreshKey,setHomeRefreshKey]=useState(0);
@@ -1351,36 +1352,129 @@ function Tracker(){
           <div className="space-y-1.5">
             {dailyCheckInTimes.map((slot,idx)=>{
               const parsed=parseDailyTime(slot);
+              const isEditing=editingReminderIdx===idx;
+              const hour12=parsed.hour%12===0?12:parsed.hour%12;
+              const isPm=parsed.hour>=12;
+              const setParts=(nextH12:number,nextMin:number,nextPm:boolean)=>{
+                const h24=nextPm?(nextH12===12?12:nextH12+12):(nextH12===12?0:nextH12);
+                void updateDailyCheckInSlot(idx,`${String(h24).padStart(2,'0')}:${String(nextMin).padStart(2,'0')}`);
+              };
               return (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] px-2.5 py-1.5"
+                  className="rounded-xl border border-blue-200/75 dark:border-white/10 bg-blue-50/55 dark:bg-white/[0.04] px-2.5 py-1.5 space-y-2"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Clock size={13} className="text-blue-600 dark:text-sky-400 shrink-0"/>
-                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
-                      Alert {idx+1} · {parsed.label12h}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <input
-                      type="time"
-                      aria-label={`Daily check-in reminder time ${idx+1}`}
-                      value={parsed.normalized}
-                      onChange={e=>void updateDailyCheckInSlot(idx,e.target.value)}
-                      className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-0.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-400"
-                    />
-                    {dailyCheckInTimes.length>1&&(
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={()=>setEditingReminderIdx(isEditing?null:idx)}
+                      className="flex items-center gap-1.5 min-w-0 text-left"
+                    >
+                      <Clock size={13} className="text-blue-600 dark:text-sky-400 shrink-0"/>
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+                        Alert {idx+1} · {parsed.label12h}
+                      </span>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="time"
+                        aria-label={`Daily check-in reminder time ${idx+1}`}
+                        value={parsed.normalized}
+                        onChange={e=>void updateDailyCheckInSlot(idx,e.target.value)}
+                        className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-0.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-400"
+                      />
                       <button
                         type="button"
-                        aria-label={`Remove reminder ${idx+1}`}
-                        onClick={()=>void removeDailyCheckInSlot(idx)}
-                        className="w-6 h-6 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 flex items-center justify-center active:scale-90 transition"
+                        aria-label={`Customize reminder ${idx+1}`}
+                        onClick={()=>setEditingReminderIdx(isEditing?null:idx)}
+                        className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition active:scale-95 ${
+                          isEditing
+                            ?'border-blue-500 bg-blue-600 text-white'
+                            :'border-blue-200/80 dark:border-white/15 bg-white/80 dark:bg-white/10 text-blue-700 dark:text-sky-300'
+                        }`}
                       >
-                        <X size={12}/>
+                        {isEditing?'Done':'Edit'}
                       </button>
-                    )}
+                      {dailyCheckInTimes.length>1&&(
+                        <button
+                          type="button"
+                          aria-label={`Remove reminder ${idx+1}`}
+                          onClick={()=>{
+                            if(editingReminderIdx===idx)setEditingReminderIdx(null);
+                            void removeDailyCheckInSlot(idx);
+                          }}
+                          className="w-6 h-6 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 flex items-center justify-center active:scale-90 transition"
+                        >
+                          <X size={12}/>
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {isEditing&&(
+                    <div className="pt-1.5 border-t border-blue-200/60 dark:border-white/10 space-y-2">
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          {label:'9:00 AM',val:'09:00'},
+                          {label:'1:00 PM',val:'13:00'},
+                          {label:'7:00 PM',val:'19:00'},
+                          {label:'8:00 PM',val:'20:00'},
+                          {label:'8:30 PM',val:'20:30'},
+                          {label:'9:00 PM',val:'21:00'},
+                        ].map(preset=>(
+                          <button
+                            key={preset.val}
+                            type="button"
+                            onClick={()=>void updateDailyCheckInSlot(idx,preset.val)}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition active:scale-95 ${
+                              parsed.normalized===preset.val
+                                ?'border-blue-500 bg-blue-600 text-white'
+                                :'border-blue-200/80 dark:border-white/15 bg-white/85 dark:bg-white/5 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <select
+                          aria-label={`Hour for reminder ${idx+1}`}
+                          value={hour12}
+                          onChange={e=>setParts(Number(e.target.value),parsed.minute,isPm)}
+                          className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-1 text-xs font-bold text-slate-900 dark:text-white outline-none"
+                        >
+                          {Array.from({length:12},(_,i)=>i+1).map(h=>(
+                            <option key={h} value={h}>{h} hr</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label={`Minute for reminder ${idx+1}`}
+                          value={parsed.minute}
+                          onChange={e=>setParts(hour12,Number(e.target.value),isPm)}
+                          className="rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] px-2 py-1 text-xs font-bold text-slate-900 dark:text-white outline-none"
+                        >
+                          {Array.from({length:60},(_,m)=>m).map(m=>(
+                            <option key={m} value={m}>{String(m).padStart(2,'0')} min</option>
+                          ))}
+                        </select>
+                        <div className="grid grid-cols-2 rounded-lg border border-blue-200 dark:border-white/15 bg-white dark:bg-[#0b1222] p-0.5">
+                          <button
+                            type="button"
+                            onClick={()=>setParts(hour12,parsed.minute,false)}
+                            className={`rounded-md text-[10px] font-bold transition ${!isPm?'bg-blue-600 text-white':'text-slate-600 dark:text-slate-300'}`}
+                          >
+                            AM
+                          </button>
+                          <button
+                            type="button"
+                            onClick={()=>setParts(hour12,parsed.minute,true)}
+                            className={`rounded-md text-[10px] font-bold transition ${isPm?'bg-blue-600 text-white':'text-slate-600 dark:text-slate-300'}`}
+                          >
+                            PM
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

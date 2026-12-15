@@ -17,6 +17,7 @@ export type LaunchLockState = {
   lockEnabled: boolean;
   unlocked: boolean;
   promptActive: boolean;
+  launchFlow?: boolean;
   recentlyUnlocked?: boolean;
 };
 

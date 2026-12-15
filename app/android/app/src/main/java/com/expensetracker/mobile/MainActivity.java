@@ -2,6 +2,8 @@ package com.expensetracker.mobile;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -10,6 +12,12 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     private View nativePrivacyScrim;
+    private final Handler focusHandler = new Handler(Looper.getMainLooper());
+    private final Runnable launchLockRunnable = () -> {
+        if (!isFinishing() && !isDestroyed() && hasWindowFocus()) {
+            MobileLockPlugin.triggerLaunchLockIfNeeded(MainActivity.this);
+        }
+    };
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -45,13 +53,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        focusHandler.removeCallbacks(launchLockRunnable);
         if (hasFocus) {
-            MobileLockPlugin.triggerLaunchLockIfNeeded(this);
+            // Wait briefly for SplashScreen / launcher transition to finish so SystemUI doesn't cancel BiometricPrompt
+            focusHandler.postDelayed(launchLockRunnable, 180);
         }
     }
 
     @Override
     public void onDestroy() {
+        focusHandler.removeCallbacks(launchLockRunnable);
         MobileLockPlugin.detachScrimView(nativePrivacyScrim);
         nativePrivacyScrim = null;
         super.onDestroy();
